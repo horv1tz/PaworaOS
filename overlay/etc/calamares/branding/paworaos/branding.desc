@@ -1,0 +1,20 @@
+componentName: paworaos
+welcomeStyleCalamares: false
+windowSize: 900px,620px
+strings:
+  productName: PaworaOS
+  shortProductName: PaworaOS
+  version: Rolling
+  shortVersion: Rolling
+  versionedName: PaworaOS Rolling
+  shortVersionedName: PaworaOS
+  bootloaderEntryName: PaworaOS
+images:
+  productIcon: paworaos.svg
+  productLogo: paworaos.svg
+  productWelcome: paworaos.svg
+style:
+  SidebarBackground: '#17253c'
+  SidebarText: '#ffffff'
+  SidebarBackgroundCurrent: '#76e2c2'
+  SidebarTextCurrent: '#17253c'

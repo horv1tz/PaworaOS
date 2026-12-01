@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install PaworaOS
+Name[ru]=Установить PaworaOS
+Exec=pkexec /usr/local/lib/pawora-launch
+Icon=paworaos
+Terminal=false
+Categories=System;

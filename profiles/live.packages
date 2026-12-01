@@ -1,0 +1,9 @@
+calamares
+qt6-declarative
+python
+python-yaml
+python-jsonschema
+rsync
+polkit
+xorg-xwayland
+xorg-xauth

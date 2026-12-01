@@ -1,0 +1,16 @@
+base
+linux
+linux-firmware
+amd-ucode
+intel-ucode
+grub
+efibootmgr
+mkinitcpio
+sudo
+git
+base-devel
+which
+dosfstools
+e2fsprogs
+sof-firmware
+wpa_supplicant

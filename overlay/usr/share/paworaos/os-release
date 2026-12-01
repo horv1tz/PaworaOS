@@ -1,0 +1,6 @@
+NAME="PaworaOS"
+PRETTY_NAME="PaworaOS Rolling"
+ID=paworaos
+ID_LIKE=arch
+BUILD_ID=rolling
+LOGO=paworaos

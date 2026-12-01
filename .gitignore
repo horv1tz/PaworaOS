@@ -1,0 +1,8 @@
+/build/
+/out/
+*.iso
+__pycache__/
+*.pkg.tar.*
+*.key
+*.pem
+.env

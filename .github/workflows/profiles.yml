@@ -1,0 +1,13 @@
+name: PaworaOS profile checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  releng:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - uses: actions/checkout@v4
+      - run: pacman -Syu --needed --noconfirm archiso python
+      - run: bash tests/check-profiles.sh
+      - run: python tests/test_installer.py

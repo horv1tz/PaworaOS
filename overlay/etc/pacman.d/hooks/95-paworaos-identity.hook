@@ -1,0 +1,10 @@
+# remove from airootfs (build-time hook, cleaned by archiso releng)
+[Trigger]
+Operation = Install
+Type = Package
+Target = filesystem
+
+[Action]
+Description = Set PaworaOS live identity
+When = PostTransaction
+Exec = /usr/bin/ln -sfn ../usr/share/paworaos/os-release /etc/os-release

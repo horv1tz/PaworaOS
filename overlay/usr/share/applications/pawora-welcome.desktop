@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome to PaworaOS
+Name[ru]=Знакомство с PaworaOS
+Exec=xdg-open /usr/share/paworaos/welcome.html
+Icon=paworaos
+Terminal=false
+Categories=System;Documentation;

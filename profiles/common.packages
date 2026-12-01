@@ -1,0 +1,11 @@
+networkmanager
+firefox
+pipewire
+pipewire-alsa
+pipewire-pulse
+wireplumber
+noto-fonts
+noto-fonts-emoji
+lib32-glibc
+lib32-gcc-libs
+lib32-mesa

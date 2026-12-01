@@ -1,0 +1,4 @@
+type: job
+name: pawora
+interface: python
+script: main.py

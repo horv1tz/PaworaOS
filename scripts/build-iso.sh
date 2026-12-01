@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run in a disposable, trusted Arch build VM on a native Linux filesystem.
+set -euo pipefail
+[[ $EUID == 0 && $# == 1 && ( $1 == kde || $1 == gnome ) ]] || { echo 'Usage (root): bash scripts/build-iso.sh {gnome|kde}' >&2; exit 2; }
+edition=$1
+repo=$(cd "$(dirname "$0")/.." && pwd)
+export PAWORA_REPO=$(realpath -e "${PAWORA_REPO:-$repo/build/installer-repo}")
+for f in paworaos.db paworaos.db.sig paworaos.gpg paworaos-trusted; do [[ -s $PAWORA_REPO/$f ]] || { echo "Missing $f in PAWORA_REPO" >&2; exit 1; }; done
+# Fail early if the builder has not explicitly trusted its release key.
+pacman-key --verify "$PAWORA_REPO/paworaos.db.sig" "$PAWORA_REPO/paworaos.db"
+mkdir -p "$repo/build" "$repo/out"; run=$(mktemp -d "$repo/build/$edition.XXXXXX"); chmod 755 "$run"
+bash "$repo/scripts/prepare-profile.sh" "$edition" "$run/profile"
+live=$run/profile/airootfs; data=$live/usr/share/paworaos; target=$run/target
+mkdir -p "$data/helpers" "$live/usr/share/pacman/keyrings" "$target"
+cp "$PAWORA_REPO"/paworaos{.gpg,-trusted} "$live/usr/share/pacman/keyrings/"
+for name in paru yay; do
+    files=("$PAWORA_REPO"/"$name"-[0-9]*.pkg.tar.zst)
+    [[ ${#files[@]} == 1 && $(pacman -Qqp "${files[0]}") == "$name" ]]
+    gpgv --keyring "$PAWORA_REPO/paworaos.gpg" "${files[0]}.sig" "${files[0]}"
+    cp "${files[0]}" "$data/helpers/$name.pkg.tar.zst"; cp "${files[0]}.sig" "$data/helpers/$name.pkg.tar.zst.sig"
+done
+# Clean target, not a copy of the rescue system. No installer, keys or live account carried over.
+mapfile -t packages < <(sort -u "$repo/profiles/"{common,target,"$edition"}.packages)
+pacstrap -K -C "$live/etc/pacman.conf" "$target" "${packages[@]}"
+install -m 644 "$live/etc/pacman.conf" "$target/etc/pacman.conf"
+install -Dm644 "$data/os-release" "$target/usr/share/paworaos/os-release"
+install -Dm644 "$live/usr/share/icons/hicolor/scalable/apps/paworaos.svg" "$target/usr/share/icons/hicolor/scalable/apps/paworaos.svg"
+ln -sfn ../usr/share/paworaos/os-release "$target/etc/os-release"
+# Restore PaworaOS identity if the upstream filesystem package replaces its symlink.
+install -Dm644 "$repo/target-files/identity.hook" "$target/etc/pacman.d/hooks/95-paworaos-identity.hook"
+cp "$live/usr/share/pacman/keyrings/"paworaos* "$target/usr/share/pacman/keyrings/"
+dm=gdm; [[ $edition != kde ]] || dm=sddm
+systemctl --root="$target" enable NetworkManager.service systemd-resolved.service "$dm.service"
+systemctl --root="$target" set-default graphical.target
+printf '\nGRUB_DISTRIBUTOR="PaworaOS"\n' >> "$target/etc/default/grub"
+# Do not ship host-specific state or the private local pacman signing key.
+if findmnt -rn -o TARGET | grep -F -- "$target/" >/dev/null; then echo 'Target still has mounts; refusing to package it.' >&2; exit 1; fi
+rm -rf "$target/etc/pacman.d/gnupg"; rm -f "$target/var/lib/systemd/random-seed"; : > "$target/etc/machine-id"
+find "$target/var/cache/pacman/pkg" -type f -delete
+mksquashfs "$target" "$data/target.sfs" -noappend -comp zstd
+mkarchiso -v -w "$run/iso-work" -o "$run/out" "$run/profile"
+for image in "$run/out/"*.iso; do install -m644 "$image" "$repo/out/"; (cd "$repo/out" && sha256sum "${image##*/}" > "${image##*/}.sha256"); done

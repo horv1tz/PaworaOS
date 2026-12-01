@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+[ "$#" = 0 ]
+cd /
+export QT_QPA_PLATFORM=xcb
+exec /usr/bin/calamares
