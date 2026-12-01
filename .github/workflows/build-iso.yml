@@ -1,0 +1,92 @@
+name: Build PaworaOS installer ISOs
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  repository:
+    name: Build and sign installer packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    outputs:
+      image: ${{ steps.arch.outputs.image }}
+      signer: ${{ steps.repo.outputs.signer }}
+      artifact: ${{ steps.repo.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select a common Arch container image for this run
+        id: arch
+        run: |
+          # Leave room for the C++ and Rust build trees on this hosted runner.
+          sudo rm -rf /usr/local/lib/android
+          docker pull archlinux:base-devel
+          echo "image=$(docker image inspect --format '{{index .RepoDigests 0}}' archlinux:base-devel)" >> "$GITHUB_OUTPUT"
+      - name: Validate profiles and build signed repository
+        id: repo
+        env:
+          ARCH_IMAGE: ${{ steps.arch.outputs.image }}
+        run: |
+          mkdir "$RUNNER_TEMP/packages"
+          docker run --rm \
+            -v "$PWD:/src:ro" -v "$RUNNER_TEMP/packages:/result" \
+            "$ARCH_IMAGE" bash /src/scripts/ci/build-repository.sh
+          echo "signer=$(<"$RUNNER_TEMP/packages/fingerprint")" >> "$GITHUB_OUTPUT"
+          echo "artifact=installer-repo-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Share signed packages (tar preserves repo-add symlinks)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.repo.outputs.artifact }}
+          path: ${{ runner.temp }}/packages/installer-repo.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  iso:
+    name: Installer ISO (${{ matrix.edition }})
+    needs: repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [kde, gnome]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare disposable VM for archiso
+        run: |
+          # These hosted-runner SDKs are not needed by either edition.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
+          sudo modprobe loop
+          df -h .
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.repository.outputs.artifact }}
+          path: build/input
+      - name: Build and inspect installer ISO
+        env:
+          ARCH_IMAGE: ${{ needs.repository.outputs.image }}
+          SIGNER: ${{ needs.repository.outputs.signer }}
+          EDITION: ${{ matrix.edition }}
+        run: |
+          # pacstrap/mkarchiso need mounts and loop devices. Never run this job on PRs.
+          docker run --rm --privileged -v "$PWD:/work" -w /work \
+            "$ARCH_IMAGE" bash scripts/ci/build-edition.sh "$EDITION" "$SIGNER"
+      - name: Upload ISO and SHA-256
+        uses: actions/upload-artifact@v4
+        with:
+          name: paworaos-${{ matrix.edition }}-x86_64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            out/paworaos-${{ matrix.edition }}-*-x86_64.iso
+            out/paworaos-${{ matrix.edition }}-*-x86_64.iso.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

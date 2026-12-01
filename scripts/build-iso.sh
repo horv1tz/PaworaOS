@@ -38,5 +38,11 @@ if findmnt -rn -o TARGET | grep -F -- "$target/" >/dev/null; then echo 'Target s
 rm -rf "$target/etc/pacman.d/gnupg"; rm -f "$target/var/lib/systemd/random-seed"; : > "$target/etc/machine-id"
 find "$target/var/cache/pacman/pkg" -type f -delete
 mksquashfs "$target" "$data/target.sfs" -noappend -comp zstd
-mkarchiso -v -w "$run/iso-work" -o "$run/out" "$run/profile"
+iso_args=(-v)
+# The hosted runner need not keep a second uncompressed target or archiso's work tree.
+if [[ ${PAWORA_COMPACT_BUILD:-0} == 1 ]]; then
+    rm -rf --one-file-system -- "$target"
+    iso_args+=(-r)
+fi
+mkarchiso "${iso_args[@]}" -w "$run/iso-work" -o "$run/out" "$run/profile"
 for image in "$run/out/"*.iso; do install -m644 "$image" "$repo/out/"; (cd "$repo/out" && sha256sum "${image##*/}" > "${image##*/}.sha256"); done
