@@ -6,7 +6,7 @@ PaworaOS Rolling — дистрибутив x86_64 с собственным о�
 
 ## Фирменное оформление
 
-Обе Live-сессии и обе устанавливаемые системы включают пять обоев из `add_files/Pawora-OS-Wallpapers/Brand/`. По умолчанию выбран **Orbit**; Moonrise, Paw Trail, Fox и Lavender Waves доступны в настройках фона GNOME и Plasma. Это начальная настройка, а не блокировка выбора пользователя. Логотип `add_files/pawora-os-logo.png` используется как системная иконка PaworaOS, в Calamares и в Live-приветствии. Сборка не скачивает фотографии: ссылки из `Nature/` и `download_nature.py` не включаются в ISO.
+Обе Live-сессии и обе устанавливаемые системы включают десять обоев: пять фирменных из `Brand/` и пять фотографий из `Nature/` (Yosemite, Grand Teton, Grand Canyon, Zion и Olympic). Все доступны без сети в настройках фона GNOME и Plasma. По умолчанию выбран **Orbit**. Это начальная настройка, а не блокировка выбора пользователя. Логотип `add_files/pawora-os-logo.png` используется как системная иконка PaworaOS, в Calamares и в Live-приветствии. Сборка использует готовые JPEG из `add_files/Pawora-OS-Wallpapers/Nature/`, не обращаясь к Wikimedia. Авторы, источники и лицензии указаны в `/usr/share/doc/pawora-wallpapers/CREDITS.txt`.
 
 ## Что предлагает Calamares
 

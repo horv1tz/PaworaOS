@@ -8,7 +8,7 @@ from xml.etree import ElementTree as ET
 from PIL import Image, ImageOps
 
 ASSETS = Path(__file__).resolve().parents[1] / 'add_files'
-WALLPAPERS = ('01-Orbit', '02-Moonrise', '03-Paw-Trail', '04-Fox', '05-Lavender-Waves')
+BRAND = ('01-Orbit', '02-Moonrise', '03-Paw-Trail', '04-Fox', '05-Lavender-Waves')
 DEFAULT = '01-Orbit'
 
 
@@ -31,13 +31,19 @@ def install(root, desktop):
                             method=Image.Resampling.LANCZOS, color=(0, 0, 0, 0))
         icon.save(output(root, 'usr/share/icons/hicolor/256x256/apps/paworaos.png'))
 
+    pack = ASSETS / 'Pawora-OS-Wallpapers'
+    photos = json.loads((pack / 'nature-sources.json').read_text(encoding='utf-8'))
+    images = [pack / 'Brand' / (stem + '.png') for stem in BRAND]
+    images.extend(pack / 'Nature' / (photo['name'] + '.jpg') for photo in photos)
+    shutil.copyfile(pack / 'CREDITS.txt', output(root, 'usr/share/doc/pawora-wallpapers/CREDITS.txt'))
     catalog = ET.Element('wallpapers')
-    for stem in WALLPAPERS:
+    for image in images:
+        stem = image.stem
         key = 'PaworaOS-' + stem
         name = 'PaworaOS — ' + stem.split('-', 1)[1].replace('-', ' ')
         folder = Path('usr/share/wallpapers') / key
-        path = folder / 'contents/images/1920x1080.png'
-        shutil.copyfile(ASSETS / 'Pawora-OS-Wallpapers/Brand' / (stem + '.png'), output(root, path))
+        path = folder / 'contents/images' / ('1920x1080' + image.suffix)
+        shutil.copyfile(image, output(root, path))
         metadata(root / folder / 'metadata.json', 'Wallpaper/Images', key, name)
         entry = ET.SubElement(catalog, 'wallpaper', deleted='false')
         for field, value in [('name', name), ('filename', '/' + path.as_posix()), ('options', 'zoom')]:
