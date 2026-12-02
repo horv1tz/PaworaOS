@@ -1,4 +1,5 @@
 import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -19,6 +20,24 @@ class InstallerTests(unittest.TestCase):
         for text, helper in [('--config', 'none'), ('https://host/foo', 'none'), ('a;b', 'yay'), ('abc', 'both'), ('paru', 'none'), (None, 'none')]:
             with self.subTest(text=text, helper=helper), self.assertRaises(ValueError):
                 jobs.selection(text, helper)
+
+    def test_one_offline_desktop_per_choice(self):
+        config = (ROOT / 'overlay/etc/calamares/modules/unpackfs.conf').read_text()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(jobs, 'DATA', Path(tmp)):
+            for desktop in ('gnome', 'kde'):
+                (Path(tmp) / f'target-{desktop}.sfs').touch()
+            for desktop in ('gnome', 'kde'):
+                payload = jobs.selected_payload(desktop == 'gnome', desktop == 'kde')
+                self.assertEqual(payload.name, f'target-{desktop}.sfs')
+                self.assertIn(f'source: /usr/share/paworaos/{payload.name}\n    condition: paworaInstall{desktop.title()}', config)
+            (Path(tmp) / 'target-kde.sfs').unlink()
+            with self.assertRaisesRegex(ValueError, 'отсутствует образ kde'):
+                jobs.selected_payload(False, True)
+
+    def test_invalid_desktop_conditions(self):
+        for flags in [(None, None), (True, True), (False, False), (1, False), (True, 'false')]:
+            with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, 'Выберите один'):
+                jobs.selected_payload(*flags)
 
     def test_disks(self):
         disk = dict(type='disk', path='/dev/vda', ro=False, mountpoints=[None])

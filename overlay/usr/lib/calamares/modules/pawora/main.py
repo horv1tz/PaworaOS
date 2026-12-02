@@ -13,7 +13,7 @@ NAME = re.compile(r'[a-z0-9@_+][a-z0-9@._+-]*', re.ASCII)
 
 def selection(text, helper):
     if not isinstance(text, str) or len(text) > 16384 or helper not in ('none', 'paru', 'yay'):
-        raise ValueError('Не удалось прочитать выбор со страницы «Программы».')
+        raise ValueError('Не удалось прочитать выбор со страницы «Окружение и программы».')
     packages = list(dict.fromkeys(text.split()))
     for name in packages:
         if not NAME.fullmatch(name) or name in ('paru', 'yay'):
@@ -38,7 +38,19 @@ def blank_disk(devices):
     return disks[0]['path']
 
 
-def check(packages, helper):
+def selected_payload(gnome, kde):
+    # Calamares treats non-boolean unpackfs conditions as true. Fail closed
+    # before partitioning rather than unpacking zero or two roots.
+    if type(gnome) is not bool or type(kde) is not bool or gnome == kde:
+        raise ValueError('Выберите один рабочий стол: GNOME или KDE Plasma.')
+    # unpackfs also requires every declared (even unselected) source to exist.
+    for desktop in ('gnome', 'kde'):
+        if not (DATA / f'target-{desktop}.sfs').is_file():
+            raise ValueError(f'На ISO отсутствует образ {desktop}. Проверьте ISO и его SHA-256.')
+    return DATA / ('target-gnome.sfs' if gnome else 'target-kde.sfs')
+
+
+def check(packages, helper, payload):
     if not Path('/sys/firmware/efi/efivars').is_dir():
         raise ValueError('Загрузите ISO в режиме UEFI.')
     run_command('systemd-detect-virt', '--vm', '--quiet')
@@ -47,7 +59,7 @@ def check(packages, helper):
     disk = blank_disk(devices)
     if run_command('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', disk).strip():
         raise ValueError('На диске обнаружены данные. Установка остановлена.')
-    run_command('unsquashfs', '-s', str(DATA / 'target.sfs'))
+    run_command('unsquashfs', '-s', str(payload))
     if helper != 'none':
         artifact = DATA / 'helpers' / (helper + '.pkg.tar.zst')
         run_command('gpgv', '--keyring', '/usr/share/pacman/keyrings/paworaos.gpg',
@@ -99,7 +111,8 @@ def run():
         packages, helper = selection(gs.value('paworaPackages'), gs.value('paworaHelper'))
         phase = libcalamares.job.configuration['phase']
         if phase == 'check':
-            check(packages, helper)
+            payload = selected_payload(gs.value('paworaInstallGnome'), gs.value('paworaInstallKde'))
+            check(packages, helper, payload)
         elif phase == 'install':
             install(gs.value('rootMountPoint'), packages, helper)
         else:

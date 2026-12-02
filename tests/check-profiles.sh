@@ -15,6 +15,7 @@ for flavor in gnome kde; do
     grep -Fxq '[multilib]' "$profile/pacman.conf"
     grep -Fxq '[multilib]' "$root/etc/pacman.conf"
     [[ -s $root/etc/calamares/branding/paworaos/notesqml.qml && -f $root/usr/lib/calamares/modules/pawora/module.desc ]]
+    grep -Fxq "var liveDesktop = \"$flavor\";" "$root/etc/calamares/branding/paworaos/LiveDefaults.js"
     for pkg in linux firefox networkmanager calamares lib32-mesa lib32-glibc; do grep -Fxq "$pkg" "$packages"; done
     if grep -Fxq archinstall "$packages"; then exit 1; fi
     case $flavor in

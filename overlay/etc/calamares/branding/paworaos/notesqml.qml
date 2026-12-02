@@ -2,12 +2,16 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import io.calamares.core 1.0
+import "LiveDefaults.js" as Defaults
 
 ScrollView {
     id: page
     contentWidth: availableWidth
     function onActivate() {}
     function onLeave() {
+        // unpackfs conditions are boolean GlobalStorage values, not desktop names.
+        Global.insert("paworaInstallGnome", desktop.currentValue === "gnome")
+        Global.insert("paworaInstallKde", desktop.currentValue === "kde")
         let names = []
         for (let i = 0; i < apps.count; ++i)
             if (apps.itemAt(i).checked) names.push(apps.model[i][1])
@@ -16,8 +20,17 @@ ScrollView {
     }
     ColumnLayout {
         width: page.availableWidth
-        Label { text: "Программы PaworaOS"; font.bold: true; font.pointSize: 16 }
-        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "Рабочий стол и 32-битные библиотеки входят в базовую систему. Дополнительные пакеты загружаются из официальных репозиториев и требуют интернета." }
+        Label { text: "Рабочий стол установленной системы"; font.bold: true; font.pointSize: 16 }
+        ComboBox {
+            id: desktop
+            model: [{ name: "GNOME", key: "gnome" }, { name: "KDE Plasma", key: "kde" }]
+            textRole: "name"
+            valueRole: "key"
+            currentIndex: Defaults.liveDesktop === "kde" ? 1 : 0
+        }
+        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "На диск будет установлен только выбранный рабочий стол. Оба варианта доступны без интернета. Текущая Live-сессия не изменится." }
+        Label { text: "Дополнительные программы"; font.bold: true }
+        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: "32-битные библиотеки уже входят в базовую систему. Для дополнительных пакетов из репозиториев нужен интернет." }
         GridLayout {
             columns: 2
             Repeater {

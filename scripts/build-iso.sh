@@ -10,8 +10,8 @@ for f in paworaos.db paworaos.db.sig paworaos.gpg paworaos-trusted; do [[ -s $PA
 pacman-key --verify "$PAWORA_REPO/paworaos.db.sig" "$PAWORA_REPO/paworaos.db"
 mkdir -p "$repo/build" "$repo/out"; run=$(mktemp -d "$repo/build/$edition.XXXXXX"); chmod 755 "$run"
 bash "$repo/scripts/prepare-profile.sh" "$edition" "$run/profile"
-live=$run/profile/airootfs; data=$live/usr/share/paworaos; target=$run/target
-mkdir -p "$data/helpers" "$live/usr/share/pacman/keyrings" "$target"
+live=$run/profile/airootfs; data=$live/usr/share/paworaos
+mkdir -p "$data/helpers" "$live/usr/share/pacman/keyrings"
 cp "$PAWORA_REPO"/paworaos{.gpg,-trusted} "$live/usr/share/pacman/keyrings/"
 for name in paru yay; do
     files=("$PAWORA_REPO"/"$name"-[0-9]*.pkg.tar.zst)
@@ -19,30 +19,31 @@ for name in paru yay; do
     gpgv --keyring "$PAWORA_REPO/paworaos.gpg" "${files[0]}.sig" "${files[0]}"
     cp "${files[0]}" "$data/helpers/$name.pkg.tar.zst"; cp "${files[0]}.sig" "$data/helpers/$name.pkg.tar.zst.sig"
 done
-# Clean target, not a copy of the rescue system. No installer, keys or live account carried over.
-mapfile -t packages < <(sort -u "$repo/profiles/"{common,target,"$edition"}.packages)
-pacstrap -K -C "$live/etc/pacman.conf" "$target" "${packages[@]}"
-install -m 644 "$live/etc/pacman.conf" "$target/etc/pacman.conf"
-install -Dm644 "$data/os-release" "$target/usr/share/paworaos/os-release"
-install -Dm644 "$live/usr/share/icons/hicolor/scalable/apps/paworaos.svg" "$target/usr/share/icons/hicolor/scalable/apps/paworaos.svg"
-ln -sfn ../usr/share/paworaos/os-release "$target/etc/os-release"
-# Restore PaworaOS identity if the upstream filesystem package replaces its symlink.
-install -Dm644 "$repo/target-files/identity.hook" "$target/etc/pacman.d/hooks/95-paworaos-identity.hook"
-cp "$live/usr/share/pacman/keyrings/"paworaos* "$target/usr/share/pacman/keyrings/"
-dm=gdm; [[ $edition != kde ]] || dm=sddm
-systemctl --root="$target" enable NetworkManager.service systemd-resolved.service "$dm.service"
-systemctl --root="$target" set-default graphical.target
-printf '\nGRUB_DISTRIBUTOR="PaworaOS"\n' >> "$target/etc/default/grub"
-# Do not ship host-specific state or the private local pacman signing key.
-if findmnt -rn -o TARGET | grep -F -- "$target/" >/dev/null; then echo 'Target still has mounts; refusing to package it.' >&2; exit 1; fi
-rm -rf "$target/etc/pacman.d/gnupg"; rm -f "$target/var/lib/systemd/random-seed"; : > "$target/etc/machine-id"
-find "$target/var/cache/pacman/pkg" -type f -delete
-mksquashfs "$target" "$data/target.sfs" -noappend -comp zstd
+# Both ISOs offer both clean targets. Only the live profile above uses $edition.
+for desktop in gnome kde; do
+    target=$run/target-$desktop
+    mkdir "$target"
+    mapfile -t packages < <(sort -u "$repo/profiles/"{common,target,"$desktop"}.packages)
+    # Share downloaded packages between the two independent roots and archiso.
+    pacstrap -K -c -C "$live/etc/pacman.conf" "$target" "${packages[@]}"
+    install -m 644 "$live/etc/pacman.conf" "$target/etc/pacman.conf"
+    install -Dm644 "$data/os-release" "$target/usr/share/paworaos/os-release"
+    install -Dm644 "$live/usr/share/icons/hicolor/scalable/apps/paworaos.svg" "$target/usr/share/icons/hicolor/scalable/apps/paworaos.svg"
+    ln -sfn ../usr/share/paworaos/os-release "$target/etc/os-release"
+    install -Dm644 "$repo/target-files/identity.hook" "$target/etc/pacman.d/hooks/95-paworaos-identity.hook"
+    cp "$live/usr/share/pacman/keyrings/"paworaos* "$target/usr/share/pacman/keyrings/"
+    dm=gdm; [[ $desktop != kde ]] || dm=sddm
+    systemctl --root="$target" enable NetworkManager.service systemd-resolved.service "$dm.service"
+    systemctl --root="$target" set-default graphical.target
+    printf '\nGRUB_DISTRIBUTOR="PaworaOS"\n' >> "$target/etc/default/grub"
+    # Do not ship host-specific state or the private local pacman signing key.
+    if findmnt -rn -o TARGET | grep -F -- "$target/" >/dev/null; then echo 'Target still has mounts; refusing to package it.' >&2; exit 1; fi
+    rm -rf "$target/etc/pacman.d/gnupg"; rm -f "$target/var/lib/systemd/random-seed"; : > "$target/etc/machine-id"
+    find "$target/var/cache/pacman/pkg" -type f -delete
+    mksquashfs "$target" "$data/target-$desktop.sfs" -noappend -comp zstd
+    if [[ ${PAWORA_COMPACT_BUILD:-0} == 1 ]]; then rm -rf --one-file-system -- "$target"; fi
+done
 iso_args=(-v)
-# The hosted runner need not keep a second uncompressed target or archiso's work tree.
-if [[ ${PAWORA_COMPACT_BUILD:-0} == 1 ]]; then
-    rm -rf --one-file-system -- "$target"
-    iso_args+=(-r)
-fi
+if [[ ${PAWORA_COMPACT_BUILD:-0} == 1 ]]; then iso_args+=(-r); fi
 mkarchiso "${iso_args[@]}" -w "$run/iso-work" -o "$run/out" "$run/profile"
-for image in "$run/out/"*.iso; do install -m644 "$image" "$repo/out/"; (cd "$repo/out" && sha256sum "${image##*/}" > "${image##*/}.sha256"); done
+for image in "$run/out/"*.iso; do chmod 644 "$image"; mv -f -- "$image" "$repo/out/"; (cd "$repo/out" && sha256sum "${image##*/}" > "${image##*/}.sha256"); done
