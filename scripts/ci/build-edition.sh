@@ -6,7 +6,7 @@ edition=$1
 signer=$2
 pacman-key --init
 pacman-key --populate archlinux
-pacman -Syu --needed --noconfirm archiso arch-install-scripts squashfs-tools libisoburn
+pacman -Syu --needed --noconfirm archiso arch-install-scripts squashfs-tools libisoburn python-pillow
 
 tar -C build -xf build/input/installer-repo.tar
 pub=build/installer-repo/paworaos.gpg

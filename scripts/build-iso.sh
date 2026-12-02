@@ -23,12 +23,13 @@ done
 for desktop in gnome kde; do
     target=$run/target-$desktop
     mkdir "$target"
+    # Stage before pacstrap so GLib's and hicolor's install hooks update their caches.
+    python3 "$repo/scripts/install-artwork.py" "$target" "$desktop"
     mapfile -t packages < <(sort -u "$repo/profiles/"{common,target,"$desktop"}.packages)
     # Share downloaded packages between the two independent roots and archiso.
     pacstrap -K -c -C "$live/etc/pacman.conf" "$target" "${packages[@]}"
     install -m 644 "$live/etc/pacman.conf" "$target/etc/pacman.conf"
     install -Dm644 "$data/os-release" "$target/usr/share/paworaos/os-release"
-    install -Dm644 "$live/usr/share/icons/hicolor/scalable/apps/paworaos.svg" "$target/usr/share/icons/hicolor/scalable/apps/paworaos.svg"
     ln -sfn ../usr/share/paworaos/os-release "$target/etc/os-release"
     install -Dm644 "$repo/target-files/identity.hook" "$target/etc/pacman.d/hooks/95-paworaos-identity.hook"
     cp "$live/usr/share/pacman/keyrings/"paworaos* "$target/usr/share/pacman/keyrings/"

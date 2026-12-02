@@ -1,5 +1,5 @@
 componentName: paworaos
-slideshow: [paworaos.svg]
+slideshow: [paworaos.png]
 welcomeStyleCalamares: false
 windowSize: 900px,620px
 strings:
@@ -11,11 +11,11 @@ strings:
   shortVersionedName: PaworaOS
   bootloaderEntryName: PaworaOS
 images:
-  productIcon: paworaos.svg
-  productLogo: paworaos.svg
-  productWelcome: paworaos.svg
+  productIcon: paworaos.png
+  productLogo: paworaos.png
+  productWelcome: paworaos.png
 style:
   SidebarBackground: '#17253c'
   SidebarText: '#ffffff'
-  SidebarBackgroundCurrent: '#76e2c2'
+  SidebarBackgroundCurrent: '#ad93ed'
   SidebarTextCurrent: '#17253c'

@@ -26,7 +26,8 @@ local_repo=$(realpath -m -- "${PAWORA_REPO:-$repo/build/installer-repo}")
 printf '\n[paworaos]\nSigLevel = Required DatabaseRequired\nServer = file://%s\n' "$local_repo" >> "$out/pacman.conf"
 cp "$root/etc/pacman.conf" "$root/usr/share/paworaos/pacman.conf"
 branding=$root/etc/calamares/branding/paworaos
-cp "$root/usr/share/icons/hicolor/scalable/apps/paworaos.svg" "$branding/"
+python3 "$repo/scripts/install-artwork.py" "$root" "$edition"
+cp "$root/usr/share/icons/hicolor/256x256/apps/paworaos.png" "$branding/"
 printf 'var liveDesktop = "%s";\n' "$edition" > "$branding/LiveDefaults.js"
 printf '\nfile_permissions["/usr/local/lib/pawora-launch"]="0:0:755"\n' >> "$out/profiledef.sh"
 

@@ -5,7 +5,7 @@ cd /src
 pacman-key --init
 pacman-key --populate archlinux
 # Install dependencies up front: the AUR builder needs no sudo or release credentials.
-pacman -Syu --needed --noconfirm archiso base-devel git python python-yaml python-jsonschema \
+pacman -Syu --needed --noconfirm archiso base-devel git python python-pillow python-yaml python-jsonschema \
     polkit-qt6 rust go extra-cmake-modules cmake libglvnd ninja qt6-tools qt6-translations \
     kcoreaddons kpmcore libpwquality qt6-declarative qt6-svg yaml-cpp
 bash tests/check-profiles.sh

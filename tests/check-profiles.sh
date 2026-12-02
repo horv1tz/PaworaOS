@@ -16,8 +16,21 @@ for flavor in gnome kde; do
     grep -Fxq '[multilib]' "$root/etc/pacman.conf"
     [[ -s $root/etc/calamares/branding/paworaos/notesqml.qml && -f $root/usr/lib/calamares/modules/pawora/module.desc ]]
     branding=$root/etc/calamares/branding/paworaos
-    grep -Fxq 'slideshow: [paworaos.svg]' "$branding/branding.desc"
-    [[ -s $branding/paworaos.svg ]]
+    grep -Fxq 'slideshow: [paworaos.png]' "$branding/branding.desc"
+    cmp "$branding/paworaos.png" "$root/usr/share/icons/hicolor/256x256/apps/paworaos.png"
+    for stem in 01-Orbit 02-Moonrise 03-Paw-Trail 04-Fox 05-Lavender-Waves; do
+        wall=/usr/share/wallpapers/PaworaOS-$stem/contents/images/1920x1080.png
+        cmp "$repo/add_files/Pawora-OS-Wallpapers/Brand/$stem.png" "$root$wall"
+        if [[ $flavor == gnome ]]; then grep -Fq "$wall" "$root/usr/share/gnome-background-properties/paworaos.xml"; fi
+    done
+    if [[ $flavor == kde ]]; then
+        grep -Fxq 'LookAndFeelPackage=org.pawora.desktop' "$root/etc/xdg/kdeglobals"
+        grep -Fxq 'Image=PaworaOS-01-Orbit' "$root/usr/share/plasma/look-and-feel/org.pawora.desktop/contents/defaults"
+    else
+        for key in picture-uri picture-uri-dark; do
+            grep -Fxq "$key='file:///usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png'" "$root/usr/share/glib-2.0/schemas/99_paworaos.gschema.override"
+        done
+    fi
     grep -Fxq "var liveDesktop = \"$flavor\";" "$branding/LiveDefaults.js"
     for pkg in linux firefox networkmanager calamares lib32-mesa lib32-glibc; do grep -Fxq "$pkg" "$packages"; done
     if grep -Fxq archinstall "$packages"; then exit 1; fi

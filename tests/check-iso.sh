@@ -24,7 +24,10 @@ for desktop in gnome kde; do
     esac
     # Reuse the temporary file so verification needs space for only one target at a time.
     unsquashfs -cat "$tmp/live.sfs" "usr/share/paworaos/target-$desktop.sfs" > "$tmp/target.sfs"
-    unsquashfs -ls "$tmp/target.sfs" usr/bin > "$tmp/files.txt"
+    icon=usr/share/icons/hicolor/256x256/apps/paworaos.png
+    orbit=usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png
+    unsquashfs -ls "$tmp/target.sfs" usr/bin "$icon" "$orbit" > "$tmp/files.txt"
+    for asset in "$icon" "$orbit"; do grep -Fxq "squashfs-root/$asset" "$tmp/files.txt" || { echo "Missing $asset in $desktop target" >&2; exit 1; }; done
     grep -Fxq "squashfs-root/usr/bin/$shell" "$tmp/files.txt" || { echo "Missing $shell in $desktop target" >&2; exit 1; }
     if grep -Fxq "squashfs-root/usr/bin/$other" "$tmp/files.txt"; then echo "Unexpected $other in $desktop target" >&2; exit 1; fi
     unsquashfs -ll "$tmp/target.sfs" etc/systemd/system/display-manager.service | grep -E "display-manager\\.service -> (.*/)?${dm}\\.service$" >/dev/null

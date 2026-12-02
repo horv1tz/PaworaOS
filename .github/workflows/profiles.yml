@@ -8,6 +8,6 @@ jobs:
     container: archlinux:base
     steps:
       - uses: actions/checkout@v4
-      - run: pacman -Syu --needed --noconfirm archiso python
+      - run: pacman -Syu --needed --noconfirm archiso python python-pillow
       - run: bash tests/check-profiles.sh
       - run: python tests/test_installer.py

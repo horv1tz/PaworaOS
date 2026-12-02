@@ -4,6 +4,10 @@ PaworaOS Rolling — дистрибутив x86_64 с собственным о�
 
 **Статус: исходники для испытаний, не проверенный релиз.** Сделаны генератор профиля, сборка отдельного образа установленной системы и конфигурация Calamares 3.4.2. Полная сборка и загрузка обеих редакций требуют испытаний на Arch и в UEFI-ВМ. Текущий режим установки специально блокирует размеченные диски и физические ПК. Установку рядом с Windows **не** считать готовой — [критерии готовности](ROADMAP.md).
 
+## Фирменное оформление
+
+Обе Live-сессии и обе устанавливаемые системы включают пять обоев из `add_files/Pawora-OS-Wallpapers/Brand/`. По умолчанию выбран **Orbit**; Moonrise, Paw Trail, Fox и Lavender Waves доступны в настройках фона GNOME и Plasma. Это начальная настройка, а не блокировка выбора пользователя. Логотип `add_files/pawora-os-logo.png` используется как системная иконка PaworaOS, в Calamares и в Live-приветствии. Сборка не скачивает фотографии: ссылки из `Nature/` и `download_nature.py` не включаются в ISO.
+
 ## Что предлагает Calamares
 
 - **Рабочий стол**: на шаге «Окружение и программы» по умолчанию выбран стол Live-сессии. Можно выбрать другой: на диск распакуется только GNOME с GDM либо KDE Plasma с SDDM. Live-сессия не переключается.
@@ -30,7 +34,7 @@ PaworaOS Rolling — дистрибутив x86_64 с собственным о�
 git clone https://github.com/horv1tz/PaworaOS.git
 cd PaworaOS
 sudo pacman -Syu --needed archiso arch-install-scripts base-devel git gnupg \
-  squashfs-tools python python-yaml python-jsonschema polkit-qt6 rust go
+  squashfs-tools python python-pillow python-yaml python-jsonschema polkit-qt6 rust go
 bash tests/check-profiles.sh
 python tests/test_installer.py
 ```
