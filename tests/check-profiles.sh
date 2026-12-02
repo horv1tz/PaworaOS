@@ -18,7 +18,7 @@ for flavor in gnome kde; do
     branding=$root/etc/calamares/branding/paworaos
     grep -Fxq 'slideshow: [paworaos.png]' "$branding/branding.desc"
     cmp "$branding/paworaos.png" "$root/usr/share/icons/hicolor/256x256/apps/paworaos.png"
-    pack=$repo/add_files/Pawora-OS-Wallpapers
+    pack=$repo/assets/Pawora-OS-Wallpapers
     cmp "$pack/CREDITS.txt" "$root/usr/share/doc/pawora-wallpapers/CREDITS.txt"
     for image in "$pack"/Brand/{01-Orbit,02-Moonrise,03-Paw-Trail,04-Fox,05-Lavender-Waves}.png \
                  "$pack"/Nature/{06-Yosemite,07-Grand-Teton,08-Grand-Canyon,09-Zion,10-Olympic}.jpg; do

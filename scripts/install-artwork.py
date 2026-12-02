@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 
 from PIL import Image, ImageOps
 
-ASSETS = Path(__file__).resolve().parents[1] / 'add_files'
+ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 BRAND = ('01-Orbit', '02-Moonrise', '03-Paw-Trail', '04-Fox', '05-Lavender-Waves')
 DEFAULT = '01-Orbit'
 

@@ -1,0 +1,42 @@
+[
+  {
+    "name": "06-Yosemite",
+    "author": "Matthias Mullie",
+    "license": "CC0 1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Yosemite_Valley_%28Unsplash%29.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/6/63/Yosemite_Valley_%28Unsplash%29.jpg"
+  },
+  {
+    "name": "07-Grand-Teton",
+    "author": "NPS/Tobiason, Grand Teton National Park",
+    "license": "Public Domain (US government work)",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Snake_River_Overlook_in_fall_%2829903369661%29.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Snake_River_Overlook_in_fall_%2829903369661%29.jpg"
+  },
+  {
+    "name": "08-Grand-Canyon",
+    "author": "NPS/Michael Quinn, Grand Canyon National Park",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park%2C_Powell_Point_Sunset.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/1/1b/Grand_Canyon_National_Park%2C_Powell_Point_Sunset.jpg"
+  },
+  {
+    "name": "09-Zion",
+    "author": "Gary M. Stolz, U.S. Fish and Wildlife Service",
+    "license": "Public Domain (released by author)",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Zion_national_park.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/Zion_national_park.jpg"
+  },
+  {
+    "name": "10-Olympic",
+    "author": "Olympic National Park",
+    "license": "Public Domain (US government work)",
+    "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Glaciers_mountain_peaks_aerial_NPS_Photo.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/93/Glaciers_mountain_peaks_aerial_NPS_Photo.jpg"
+  }
+]
