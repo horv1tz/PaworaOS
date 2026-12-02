@@ -1,4 +1,5 @@
 componentName: paworaos
+slideshow: [paworaos.svg]
 welcomeStyleCalamares: false
 windowSize: 900px,620px
 strings:
