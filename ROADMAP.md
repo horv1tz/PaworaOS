@@ -1,21 +1,25 @@
-# План PaworaOS
+# PaworaOS roadmap
 
-| Этап | Результат | Критерий перехода |
+[← PaworaOS](README.md) · **English** · [Русский](ROADMAP.ru.md)
+
+The next milestone is to pass [all four installation paths in a UEFI VM](docs/TESTING.md). The gates below describe what must be demonstrated, not features already certified for release.
+
+| Stage | Work | Ready when |
 | --- | --- | --- |
-| 0. Основа (начато) | Две редакции `archiso`, официальный `pacman`, своё имя, логотип и Welcome. | Профили генерируются без root из чистого `releng`; GNOME и KDE не тянут второй дисплейный менеджер напрямую. |
-| 1. Live Preview | Собрать оба ISO на Arch, загрузить в UEFI-ВМ. Сделать общие обои, тёмную/светлую тему, настройки языка и раскладки RU/EN для обоих столов. | В обоих образах работают вход, сеть, звук, файловый менеджер, браузер и приветствие без интернета. |
-| 2. Установка на пустую ВМ | Добавлен профиль Calamares: чистая офлайн-система, выбор программ, multilib, подписанные paru/yay. Следующий барьер — сборка и проверка установки обеих редакций в UEFI-ВМ. Собрать собственные пакеты `pawora-release`, `pawora-branding`, `pawora-settings-{gnome,kde}`. | Установленная система загружается без ISO, обновляется через `pacman -Syu`; на диске нет live-пользователя, автологина и сборочных хуков. |
-| 3. Рядом с Windows | Только UEFI/GPT, одна установленная Windows, заведомо неразмеченное место. Предварительный отчёт и явное подтверждение изменений. | На копии тестовой Windows после установки и обновления загружаются обе ОС, режим отмены не меняет диск. |
-| 4. Первый выпуск | Подписанные образы и пакеты, SHA-256, журнал изменений и инструкция восстановления. После этого — Btrfs-снимки перед обновлением и выбор LTS-ядра. | Проверены чистая установка, dual boot, обновление и восстановление по документации. |
+| 0 · Foundation | Two archiso editions, upstream pacman, PaworaOS identity, logo and welcome page. | Both profiles generate from a clean `releng` profile without root. Neither edition directly pulls in the other display manager. |
+| 1 · Live preview | Build both ISOs on Arch. Check wallpapers, light/dark appearance and RU/EN language and keyboard settings. | Both boot in UEFI VMs; login, network, audio, file manager and browser work. The welcome page opens offline. |
+| 2 · Empty-disk installation | Exercise offline Calamares installs, optional apps, multilib and signed helpers. Package `pawora-release`, `pawora-branding` and `pawora-settings-{gnome,kde}`. | Both targets boot without the ISO and update with `pacman -Syu`. No live account, autologin or build-only hooks remain. |
+| 3 · Alongside Windows | Limit the first design to UEFI/GPT, one Windows installation and known unallocated space. Preview every disk change and require confirmation. | Both systems boot after installation and updates on a test copy. Cancelling leaves the disk unchanged. |
+| 4 · First release | Sign images and packages; publish SHA-256 files, release notes and recovery instructions. Consider pre-update Btrfs snapshots and an LTS kernel option afterwards. | Clean installation, dual boot, updates and documented recovery pass testing. |
 
-## Контракт установщика «рядом с Windows» (ещё не реализован)
+## Windows dual boot: design constraints, not installation instructions
 
-- Перед тестом — резервная копия, проверенный способ восстановления и, если используется BitLocker, доступный ключ восстановления. Первые прогоны — только в ВМ со снимком диска **и UEFI NVRAM**. Не советовать менять Secure Boot на рабочем компьютере ради прототипа.
-- В первой версии не уменьшать NTFS из Linux. Пользователь заранее освобождает место из Windows и полностью завершает её работу. Незанятое место на диске и свободные гигабайты **внутри C:** — не одно и то же.
-- До любой записи показать модель и размер диска, карту разделов до/после и точный список операций. Не предлагать «стереть диск» как запасной вариант. При BitLocker, гибернации/Fast Startup, нехватке места на ESP или неоднозначной разметке — остановиться с объяснением, если состояние не подтверждено безопасным.
-- Создавать разделы Linux только в выбранном неразмеченном пространстве. Существующий EFI System Partition (ESP) использовать **без форматирования**; отдельный каталог `EFI/PaworaOS` и отдельная UEFI-запись. Сохранить `EFI/Microsoft`, Windows Boot Manager, Recovery и MSR. Проверять, что Windows доступна через меню загрузки даже независимо от загрузчика PaworaOS.
-- Тест-матрица: Windows 11 UEFI/GPT + свободное место; весь диск занят; маленькая ESP; BitLocker; гибернация; несколько дисков/ESP; отмена на последнем экране. Для неподдерживаемых случаев ожидается отказ **без записи**. Для успешного — загрузка обеих ОС, сравнение таблицы разделов и контрольных сумм файлов `EFI/Microsoft` до/после.
+- Start only after the empty-disk VM gate. Use a backed-up test VM with snapshots of **both disk and UEFI NVRAM**, a tested recovery path and the BitLocker recovery key if applicable. Do not change Secure Boot on a working computer for this preview.
+- The first version must not shrink NTFS from Linux. Space must already have been freed in Windows, followed by a full shutdown. **Free space inside C:** is not unallocated disk space.
+- Before writing, show the disk model and size, partition layout before and after, and exact operations. Never fall back to “erase disk.” If BitLocker, hibernation/Fast Startup, insufficient ESP space or an ambiguous layout prevents a safe decision, stop and explain why.
+- Create Linux partitions only in the selected unallocated space. Reuse the EFI System Partition **without formatting**; create a separate `EFI/PaworaOS` directory and firmware entry. Preserve `EFI/Microsoft`, Windows Boot Manager, Recovery and MSR. Windows must remain bootable independently of the PaworaOS bootloader.
+- Test Windows 11 UEFI/GPT with unallocated space, a full disk, a small ESP, BitLocker, hibernation, multiple disks or ESPs, and cancellation at final confirmation. Unsupported cases must stop **without writing**. On success, compare the partition changes against the plan, verify `EFI/Microsoft` checksums and boot both systems.
 
-## Граница ребрендинга
+## Branding boundary
 
-Меняем то, что пользователь воспринимает как продукт: загрузочное меню, оформление, сведения о системе, приветствие, справку и установщик. Не переименовываем системные утилиты, протоколы и чужие пакеты ради надписи: это ломает инструкции и обновления. Сохраняем авторство и лицензии upstream, не выдаём PaworaOS за официальный выпуск Arch Linux. Свой подписанный репозиторий нужен только для собственных пакетов.
+Brand the boot menu, artwork, system identity, welcome page, help and installer. Keep upstream tool and package names, protocols, attribution and licenses intact. PaworaOS is not an official Arch release. Reserve the project's signed repository for project-supplied packages.

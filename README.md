@@ -1,72 +1,45 @@
+<p align="center"><img src="assets/pawora-os-logo.png" alt="PaworaOS logo" width="200"></p>
+
 # PaworaOS
 
-PaworaOS Rolling — дистрибутив x86_64 с собственным оформлением, идентификатором `ID=paworaos` и установщиком Calamares. Сохраняет совместимость с Arch Linux (`ID_LIKE=arch`), pacman и официальными подписанными пакетами. Два ISO отличаются **Live-сессией**. В Calamares с любого из них можно установить **GNOME или KDE Plasma**, в том числе без интернета.
+**English** · [Русский](README.ru.md)
 
-**Статус: исходники для испытаний, не проверенный релиз.** Сделаны генератор профиля, сборка отдельного образа установленной системы и конфигурация Calamares 3.4.2. Полная сборка и загрузка обеих редакций требуют испытаний на Arch и в UEFI-ВМ. Текущий режим установки специально блокирует размеченные диски и физические ПК. Установку рядом с Windows **не** считать готовой — [критерии готовности](ROADMAP.md).
+[![Profile checks](https://github.com/horv1tz/PaworaOS/actions/workflows/profiles.yml/badge.svg?branch=main)](https://github.com/horv1tz/PaworaOS/actions/workflows/profiles.yml) · [ISO builds](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml) · [Roadmap](ROADMAP.md)
 
-## Фирменное оформление
+PaworaOS is an Arch-based rolling Linux distribution for x86_64. Choose the desktop you want to **try** when you download an ISO. Choose the desktop you want to **keep** when you install. Both installation images are on either ISO, so switching your choice does not require a network connection.
 
-Обе Live-сессии и обе устанавливаемые системы включают десять обоев: пять фирменных из `Brand/` и фотографий из `assets/Pawora-OS-Wallpapers/Nature/` (Yosemite, Grand Teton, Grand Canyon, Zion и Olympic). Все доступны без сети в настройках фона GNOME и Plasma. По умолчанию выбран **Orbit**. Это начальная настройка, а не блокировка выбора пользователя. Логотип `assets/pawora-os-logo.png` используется как системная иконка PaworaOS, в Calamares и в Live-приветствии. Сборка использует готовые JPEG из `assets/Pawora-OS-Wallpapers/Nature/`, не обращаясь к Wikimedia. Авторы, источники и лицензии указаны в `/usr/share/doc/pawora-wallpapers/CREDITS.txt`.
+> [!WARNING]
+> **VM preview, not a production release.** Test only in a UEFI virtual machine with **one empty virtual disk**. Do not pass through physical drives. Installing on hardware, reusing a partitioned disk and installing alongside Windows are not supported.
 
-## Что предлагает Calamares
+## Which ISO should I try?
 
-- **Рабочий стол**: на шаге «Окружение и программы» по умолчанию выбран стол Live-сессии. Можно выбрать другой: на диск распакуется только GNOME с GDM либо KDE Plasma с SDDM. Live-сессия не переключается.
-- **Базовая установка без сети**: выбранный рабочий стол, ядро, GRUB с EFI ID `PaworaOS`, NetworkManager, браузер и звук из отдельного образа. Live-аккаунт, автологин, права на запуск установщика и сам Calamares в него не копируются.
-- **Программы**: Steam, VLC, LibreOffice, Krita, OBS Studio и Thunderbird — флажками; другие пакеты `core`, `extra`, `multilib` — по точному имени через пробел. Дополнения загружаются из репозиториев и требуют сети. Названия проверяются до разметки; неизвестное имя останавливает установку. Это не поле для shell-команд, URL или рецептов AUR.
-- **Поддержка 32-битных приложений**: стабильный `[multilib]` включён при сборке, в Live-среде и целевой системе; `lib32-glibc`, `lib32-gcc-libs`, `lib32-mesa` входят в базу. Репозитории `*-testing` не нужны. Для проприетарных GPU дополнительные драйверы выбираются отдельно.
-- **AUR**: три взаимоисключающих варианта: без помощника (по умолчанию), `paru`, `yay`. Помощник устанавливается с ISO из подписанного пакета. Для дальнейшей работы есть `git` и `base-devel`. Установщик не исполняет произвольные PKGBUILD; после загрузки AUR-пакеты собирает обычный пользователь, проверив рецепт.
+| Live edition | Desktop when you boot the ISO | What you can install offline |
+| --- | --- | --- |
+| GNOME | GNOME with GDM | GNOME **or** KDE Plasma |
+| KDE | KDE Plasma with SDDM | GNOME **or** KDE Plasma |
 
-## Два установочных ISO через GitHub Actions
+Calamares 3.4.2 starts with the live desktop selected. Change it on the **«Окружение и программы»** (Desktop and applications) page. Only the chosen desktop is written to disk; the live session does not change.
 
-Откройте **[Actions → Build PaworaOS installer ISOs](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml) → Run workflow**, выберите `main` и подтвердите запуск. Отправка тега `v*` тоже запускает сборку. Обычные push и pull request выполняют только быстрые проверки, не привилегированную сборку образов.
+## Try a preview
 
-1. На отдельном GitHub-hosted runner собираются и подписываются Calamares, `paru` и `yay`. Для тестовых образов создаётся **один временный ключ на запуск**: GitHub Secrets не нужны, закрытый ключ не публикуется. Это не постоянный релизный ключ проекта.
-2. Два задания на чистых Ubuntu-ВМ параллельно выполняют `scripts/build-iso.sh kde` и `scripts/build-iso.sh gnome` внутри Arch Linux. Оба используют один подписанный репозиторий и один digest контейнера. Сбой одной редакции не отменяет другую.
-3. После успеха редакции скачайте в разделе **Artifacts** архив `paworaos-kde-x86_64-…` или `paworaos-gnome-x86_64-…` (хранение 7 дней). Распакуйте и выполните `sha256sum -c *.iso.sha256` в каталоге с ISO. Артефакт `installer-repo-…` служебный, это не установочный образ.
+1. Open [installer ISO builds](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml). Choose a successful run with unexpired artifacts, or, if you have write access, select **Run workflow → main**.
+2. Under **Artifacts**, download `paworaos-gnome-x86_64-…` or `paworaos-kde-x86_64-…`. Extract it and run `sha256sum -c *.iso.sha256` in the extracted directory. `installer-repo-…` contains packages, not a bootable image.
+3. Attach the ISO to a UEFI VM with a new virtual disk of **32 GB or more**. For boot settings and what to check after installation, follow the [VM test guide](docs/TESTING.md).
 
-Перед публикацией артефакта CI проверяет SHA-256, загрузочную запись UEFI, конфигурацию Calamares, рабочий стол Live-сессии и **оба** офлайн-образа: в каждом должен быть только соответствующий рабочий стол с правильным диспетчером входа. Это не тест загрузки и установки: его порядок описан в разделе «Приёмка в виртуальной машине». GitHub Release автоматически не создаётся.
+## What comes with it?
 
-## Локальная сборка
+| | Included offline | Requires a connection |
+| --- | --- | --- |
+| Desktop | Selected desktop, browser, audio and NetworkManager | Updates from Arch repositories |
+| Packages | `pacman`, stable `[multilib]`, 32-bit runtime libraries | Optional apps such as Steam or VLC; other packages by exact repository name |
+| AUR | No helper by default, or one signed package: `paru` **or** `yay` | Fetching AUR recipes later; Calamares does not execute them |
+| Artwork | Ten wallpapers in both desktops, with **Orbit** selected by default | No image downloads |
 
-На Windows используйте полноценную сборочную Arch Linux x86_64 ВМ, не Git Bash. Проект и рабочие каталоги — на Linux-ФС (например, ext4), не на NTFS. Нужны сеть, рабочее HTTPS-зеркало в `/etc/pacman.d/mirrorlist`, GnuPG-ключ сборщика для подписи пакетов и место для Live-системы, двух целевых rootfs, кэшей и ISO. Оба ISO стали больше: каждый содержит оба установочных варианта. При ограниченном месте задайте `PAWORA_COMPACT_BUILD=1` при запуске сборочного скрипта: он удаляет промежуточный rootfs сразу после упаковки. Используйте отдельную доверенную ВМ, не рабочую систему. Для `paru` при первом выборе поставщика `cargo` удобно выбрать пакет `rust`.
+PaworaOS identifies itself as `ID=paworaos` and `ID_LIKE=arch`. It uses upstream package names and Arch signatures; it is not an official Arch Linux release.
 
-```bash
-git clone https://github.com/horv1tz/PaworaOS.git
-cd PaworaOS
-sudo pacman -Syu --needed archiso arch-install-scripts base-devel git gnupg \
-  squashfs-tools python python-pillow python-yaml python-jsonschema polkit-qt6 rust go
-bash tests/check-profiles.sh
-python tests/test_installer.py
-```
+## Explore the project
 
-**Один раз для набора ISO**: просмотрите закреплённые коммиты AUR и источники в `scripts/build-installer-repo.sh`. Задайте `KEY` равным полному отпечатку своего основного GPG-ключа с возможностью подписи (посмотреть: `gpg --list-secret-keys --with-fingerprint`; создать тестовый: `gpg --full-generate-key`). Не коммитьте и не копируйте приватный ключ в ISO.
-
-```bash
-# Обычный пользователь (makepkg может запросить sudo для установки зависимостей).
-KEY=ЗАМЕНИТЕ_ПОЛНЫМ_ОТПЕЧАТКОМ
-bash scripts/build-installer-repo.sh build/installer-repo "$KEY"
-# Сверьте отпечаток экспортированного ПУБЛИЧНОГО ключа со своим перед доверием.
-gpg --show-keys --with-fingerprint build/installer-repo/paworaos.gpg
-sudo pacman-key --add build/installer-repo/paworaos.gpg
-sudo pacman-key --lsign-key "$KEY"
-```
-
-Скрипт собирает Calamares, paru и yay из закреплённых рецептов непривилегированным пользователем, подписывает пакеты и базу локального репозитория. Приватный ключ остаётся у сборщика. Для публичного релиза используйте отдельную инфраструктуру сборки и подписи. Каталог репозитория создаётся новым; при обновлении рецептов проверяйте изменения и совместимость с текущим `libalpm`.
-
-```bash
-sudo bash scripts/build-iso.sh gnome
-# либо (или дополнительно)
-sudo bash scripts/build-iso.sh kde
-(cd out && sha256sum -c ./*.sha256)
-```
-
-Результат — `out/paworaos-<live-редакция>-<дата>-x86_64.iso`. Скрипт собирает две независимые чистые системы через `pacstrap` с общим кэшем пакетов, удаляет индивидуальные ключи/состояние машины и включает `target-gnome.sfs` и `target-kde.sfs` в каждый образ вместе с подписанными помощниками. **Один `prepare-profile.sh` без `build-iso.sh` не комплектует установочный ISO.** Рабочие каталоги находятся в `build/`; не кладите туда посторонние файлы. Сборка использует rolling-репозитории, поэтому не обещает побайтовой воспроизводимости.
-
-## Приёмка в виртуальной машине
-
-1. Загрузить ISO в UEFI-ВМ, Secure Boot выключен **только в этой ВМ**. Проверить графический вход `live`, `cat /etc/os-release`, `nmcli device status`, запуск «Установить PaworaOS». Для установки подключить ровно один пустой **виртуальный** диск от 32 ГБ. Не пробрасывать реальные накопители.
-2. Без сети и дополнительных программ проверить четыре сочетания на пустых дисках: Live GNOME → GNOME/KDE и Live KDE → GNOME/KDE. После загрузки без ISO проверить `$XDG_CURRENT_DESKTOP` и `readlink /etc/systemd/system/display-manager.service` (GDM для GNOME, SDDM для KDE), `pacman-conf --repo-list`, `pacman -Q lib32-glibc lib32-gcc-libs lib32-mesa`, вход созданного пользователя и отсутствие пользователя `live`.
-3. На свежих дисках повторить с `paru`, затем с `yay`. Проверить `pacman -Q paru` или `pacman -Q yay` и отсутствие невыбранного помощника. С сетью выбрать VLC и вписать `keepassxc`; после установки проверить `pacman -Q vlc keepassxc`.
-4. Проверить отказ до записи: неизвестный пакет, опция `--config`, нет сети при выборе дополнений, диск с GPT/Windows. При отказе сверить таблицу разделов со снимком до запуска. Повторить для второй редакции.
-
-Код меню — `overlay/etc/calamares/branding/paworaos/notesqml.qml`; порядок и ограничения установки — `overlay/etc/calamares/`; проверка и установка выбранных пакетов — `overlay/usr/lib/calamares/modules/pawora/`; состав редакций — `profiles/`. Структурные проверки не заменяют эти испытания.
+- [Build from source](docs/BUILD.md) — prerequisites, signing and creating both ISOs.
+- [Verify an image and test an installation](docs/TESTING.md) — artifact checks and the four live-to-installed desktop combinations.
+- [Roadmap](ROADMAP.md) — release criteria and the limits of future Windows support.
+- [Package lists](profiles/) · [Installer configuration](overlay/etc/calamares/) · [Wallpaper collection and credits](assets/Pawora-OS-Wallpapers/README.md)

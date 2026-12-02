@@ -1,0 +1,48 @@
+# Verify a preview build
+
+[← PaworaOS](../README.md) · **English** · [Русский](TESTING.ru.md)
+
+## Inspect the artifacts
+
+From the repository root on Linux, put one extracted ISO and its `.iso.sha256` per edition in `out/`. Run the matching command for each edition you have (`xorriso` and `unsquashfs` are required):
+
+```bash
+bash tests/check-iso.sh gnome out
+bash tests/check-iso.sh kde out
+```
+
+The script checks the checksum, EFI boot entry, live desktop and Calamares branding. It inspects both offline filesystems for the expected shell, display manager, logo and default wallpaper. **This does not boot the image.** A passing checksum verifies the download against its companion file; it is not a release signature.
+
+## Boot and install offline
+
+1. Use a disposable UEFI VM with Secure Boot off **in the VM only**, exactly one blank virtual disk (32 GB or more), and no physical disks passed through. Start a fresh disk for each run.
+2. Boot the ISO. Check the `live` session, welcome page, wallpaper picker, browser, audio and `nmcli device status`. Start **«Установить PaworaOS»** (Install PaworaOS).
+3. Disconnect the virtual network. Leave optional apps unchecked and select no AUR helper. On **«Окружение и программы»**, check the default, then test all four choices below. Complete the installation, detach the ISO and boot from disk.
+
+| Live ISO | Target desktop | Expected login manager |
+| --- | --- | --- |
+| GNOME | GNOME (default) | GDM |
+| GNOME | KDE Plasma | SDDM |
+| KDE | KDE Plasma (default) | SDDM |
+| KDE | GNOME | GDM |
+
+Log in as the user you created and run:
+
+```bash
+grep -E '^(ID|ID_LIKE)=' /etc/os-release
+printf '%s\n' "$XDG_CURRENT_DESKTOP"
+readlink /etc/systemd/system/display-manager.service
+pacman-conf --repo-list
+pacman -Q lib32-glibc lib32-gcc-libs lib32-mesa
+getent passwd live
+```
+
+Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, and `multilib` in the repository list. The last command should find **no** live user. Autologin should be off. Reconnect the network and test a full `sudo pacman -Syu`, then reboot.
+
+## Exercise installer choices and refusals
+
+- **Offline helpers:** on fresh disks choose `paru`, then `yay`. Use `pacman -Q` to confirm that only the selected helper is installed.
+- **Online apps:** with networking enabled, select VLC and enter `keepassxc` by name. Check `pacman -Q vlc keepassxc` after reboot.
+- **Refusal before writing:** try an unknown package, `--config` as a package name, extras without a connection, and a pre-partitioned virtual disk. Repeat for both ISOs. Compare the partition table against the pre-test snapshot; do not use a real Windows disk.
+
+For a useful bug report, include the edition, workflow run or commit, target desktop, network state, VM firmware and the first failing step. Distinguish an ISO inspection failure from an installer or first-boot failure.
