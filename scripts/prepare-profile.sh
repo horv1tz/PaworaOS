@@ -17,6 +17,8 @@ mkdir -- "$out"
 cp -a -- "$base/." "$out/"
 root=$out/airootfs
 cp -a -- "$repo/overlay/." "$root/"
+# Session defaults here must never be copied into an offline target.
+cp -a -- "$repo/live-files/$edition/." "$root/"
 
 # Archiso's transaction config is separate from the live/target pacman config.
 if ! grep -Fxq '[multilib]' "$out/pacman.conf"; then
@@ -44,8 +46,10 @@ for dir in efiboot syslinux grub; do
         -e 's/It allows you to install Arch Linux or perform system maintenance with speech feedback./Try the PaworaOS desktop with speech feedback./' {} +
 done
 # No upstream guided installer in the preview.
+session_packages=()
+[[ $edition != gnome ]] || session_packages+=("$repo/profiles/gnome-live.packages")
 awk 'NF && $0 !~ /^#/ && $1 != "archinstall"' "$base/packages.x86_64" \
-    "$repo/profiles/common.packages" "$repo/profiles/live.packages" "$repo/profiles/$edition.packages" | sort -u > "$out/packages.x86_64"
+    "$repo/profiles/common.packages" "$repo/profiles/live.packages" "$repo/profiles/$edition.packages" "${session_packages[@]}" | sort -u > "$out/packages.x86_64"
 
 # archiso populates /home/live using the UID/GID in this passwd file.
 printf 'live:x:1000:1000:PaworaOS Live:/home/live:/bin/bash\n' >> "$root/etc/passwd"

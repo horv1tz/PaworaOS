@@ -1,7 +1,9 @@
 componentName: paworaos
-slideshow: [paworaos.png]
+slideshow: show.qml
+slideshowAPI: 2
 welcomeStyleCalamares: false
 windowSize: 900px,620px
+welcomeExpandingLogo: false
 strings:
   productName: PaworaOS
   shortProductName: PaworaOS
@@ -13,9 +15,9 @@ strings:
 images:
   productIcon: paworaos.png
   productLogo: paworaos.png
-  productWelcome: paworaos.png
+  productWelcome: welcome.svg
 style:
-  SidebarBackground: '#17253c'
+  SidebarBackground: '#252138'
   SidebarText: '#ffffff'
-  SidebarBackgroundCurrent: '#ad93ed'
+  SidebarBackgroundCurrent: '#d8c8ff'
   SidebarTextCurrent: '#17253c'

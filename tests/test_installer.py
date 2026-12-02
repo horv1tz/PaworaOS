@@ -46,6 +46,21 @@ class InstallerTests(unittest.TestCase):
             with self.subTest(devices=devices), self.assertRaises(ValueError):
                 jobs.blank_disk(devices)
 
+    def test_firmware_preflight(self):
+        # Boot mode changes the partition layout, never the VM/empty-disk policy.
+        for efi, variables, allowed in ((False, False, True), (True, True, True), (True, False, False)):
+            with self.subTest(efi=efi, variables=variables), patch.object(jobs, 'Path') as path, patch.object(jobs, 'run_command') as run:
+                path.return_value.is_dir.return_value = efi
+                (path.return_value / 'efivars').is_mount.return_value = variables
+                run.side_effect = ['', '{"blockdevices":[{"type":"disk","path":"/dev/vda"}]}', '', '']
+                if allowed:
+                    jobs.check([], 'none', '/payload')
+                    self.assertEqual(run.call_args_list[2].args, ('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', '/dev/vda'))
+                else:
+                    with self.assertRaisesRegex(ValueError, 'EFI'):
+                        jobs.check([], 'none', '/payload')
+                self.assertEqual(run.call_args_list[0].args, ('systemd-detect-virt', '--vm', '--quiet'))
+
     def test_live_root_refused(self):
         with patch.object(jobs, 'run_command') as command, self.assertRaises(ValueError):
             jobs.install('/', ['vlc'], 'paru')

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="144" viewBox="0 0 440 144">
+  <title>PaworaOS Rolling</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#201d32"/><stop offset="1" stop-color="#503a70"/>
+    </linearGradient>
+    <clipPath id="card"><rect width="440" height="144" rx="16"/></clipPath>
+  </defs>
+  <g clip-path="url(#card)">
+    <rect width="440" height="144" fill="url(#sky)"/>
+    <circle cx="376" cy="61" r="24" fill="#d5b9ef"/>
+    <ellipse cx="376" cy="61" rx="48" ry="10" transform="rotate(-22 376 61)" fill="none" stroke="#9e89c4" stroke-width="2"/>
+    <path d="M0 130 Q100 97 206 124 T440 101 V144 H0Z" fill="#786396"/>
+    <path d="M0 138 Q104 116 214 136 T440 118 V144 H0Z" fill="#ac92c9"/>
+    <g font-family="sans-serif" fill="#faf6ff">
+      <text x="24" y="46" font-size="13" letter-spacing="3">ROLLING   /   x86_64</text>
+      <text x="22" y="95" font-size="42" font-weight="bold">PaworaOS</text>
+    </g>
+  </g>
+</svg>

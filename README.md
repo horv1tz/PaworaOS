@@ -9,7 +9,7 @@
 PaworaOS is an Arch-based rolling Linux distribution for x86_64. Choose the desktop you want to **try** when you download an ISO. Choose the desktop you want to **keep** when you install. Both installation images are on either ISO, so switching your choice does not require a network connection.
 
 > [!WARNING]
-> **VM preview, not a production release.** Test only in a UEFI virtual machine with **one empty virtual disk**. Do not pass through physical drives. Installing on hardware, reusing a partitioned disk and installing alongside Windows are not supported.
+> **VM preview, not a production release.** Test only in an x86_64 virtual machine (UEFI or legacy BIOS) with **one empty virtual disk**. Do not pass through physical drives. Installing on hardware, reusing a partitioned disk and installing alongside Windows are not supported.
 
 ## Which ISO should I try?
 
@@ -24,7 +24,7 @@ Calamares 3.4.2 starts with the live desktop selected. Change it on the **«Ок
 
 1. Open [installer ISO builds](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml). Choose a successful run with unexpired artifacts, or, if you have write access, select **Run workflow → main**.
 2. Under **Artifacts**, download `paworaos-gnome-x86_64-…` or `paworaos-kde-x86_64-…`. Extract it and run `sha256sum -c *.iso.sha256` in the extracted directory. `installer-repo-…` contains packages, not a bootable image.
-3. Attach the ISO to a UEFI VM with a new virtual disk of **32 GB or more**. For boot settings and what to check after installation, follow the [VM test guide](docs/TESTING.md).
+3. Attach the ISO to a BIOS or UEFI VM with a new virtual disk of **32 GB or more**. Start **Install PaworaOS** from the bottom panel or the applications menu. For boot settings and what to check after installation, follow the [VM test guide](docs/TESTING.md).
 
 ## What comes with it?
 

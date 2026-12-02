@@ -12,6 +12,7 @@ sha256sum --strict -c "$iso.sha256"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 xorriso -indev "$iso" -report_el_torito plain > "$tmp/boot.txt"
+grep -Eq 'El Torito boot img.*BIOS' "$tmp/boot.txt" || { echo 'Missing legacy BIOS boot entry' >&2; exit 1; }
 grep -Eq 'El Torito boot img.*UEFI' "$tmp/boot.txt" || { echo 'Missing EFI boot entry' >&2; exit 1; }
 xorriso -osirrox on -indev "$iso" -extract /arch/x86_64/airootfs.sfs "$tmp/live.sfs"
 unsquashfs -cat "$tmp/live.sfs" etc/calamares/settings.conf > "$tmp/installer.conf"
@@ -26,10 +27,12 @@ for desktop in gnome kde; do
     unsquashfs -cat "$tmp/live.sfs" "usr/share/paworaos/target-$desktop.sfs" > "$tmp/target.sfs"
     icon=usr/share/icons/hicolor/256x256/apps/paworaos.png
     orbit=usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png
-    unsquashfs -ls "$tmp/target.sfs" usr/bin "$icon" "$orbit" > "$tmp/files.txt"
-    for asset in "$icon" "$orbit"; do grep -Fxq "squashfs-root/$asset" "$tmp/files.txt" || { echo "Missing $asset in $desktop target" >&2; exit 1; }; done
+    bios=usr/lib/grub/i386-pc/modinfo.sh
+    unsquashfs -ls "$tmp/target.sfs" usr > "$tmp/files.txt"
+    if grep -Fxq squashfs-root/usr/local/share/applications/calamares.desktop "$tmp/files.txt"; then echo 'Live installer leaked into target' >&2; exit 1; fi
+    for asset in "$icon" "$orbit" "$bios"; do grep -Fxq "squashfs-root/$asset" "$tmp/files.txt" || { echo "Missing $asset in $desktop target" >&2; exit 1; }; done
     grep -Fxq "squashfs-root/usr/bin/$shell" "$tmp/files.txt" || { echo "Missing $shell in $desktop target" >&2; exit 1; }
     if grep -Fxq "squashfs-root/usr/bin/$other" "$tmp/files.txt"; then echo "Unexpected $other in $desktop target" >&2; exit 1; fi
     unsquashfs -ll "$tmp/target.sfs" etc/systemd/system/display-manager.service | grep -E "display-manager\\.service -> (.*/)?${dm}\\.service$" >/dev/null
 done
-printf 'Verified EFI, %s live desktop, Calamares and both offline targets in %s\n' "$1" "$iso"
+printf 'Verified BIOS/EFI, %s live desktop, Calamares and both offline targets in %s\n' "$1" "$iso"

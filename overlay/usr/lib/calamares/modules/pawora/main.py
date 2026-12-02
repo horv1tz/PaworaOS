@@ -51,9 +51,11 @@ def selected_payload(gnome, kde):
 
 
 def check(packages, helper, payload):
-    if not Path('/sys/firmware/efi/efivars').is_dir():
-        raise ValueError('Загрузите ISO в режиме UEFI.')
     run_command('systemd-detect-virt', '--vm', '--quiet')
+    # BIOS has no EFI variables; a broken UEFI environment is not BIOS.
+    efi = Path('/sys/firmware/efi')
+    if efi.is_dir() and not (efi / 'efivars').is_mount():
+        raise ValueError('В UEFI-ВМ недоступны переменные EFI. Проверьте настройки прошивки ВМ.')
     devices = json.loads(run_command('lsblk', '--json', '--output',
                                      'PATH,TYPE,FSTYPE,PTTYPE,RO,MOUNTPOINTS'))['blockdevices']
     disk = blank_disk(devices)

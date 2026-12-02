@@ -11,12 +11,12 @@ bash tests/check-iso.sh gnome out
 bash tests/check-iso.sh kde out
 ```
 
-The script checks the checksum, EFI boot entry, live desktop and Calamares branding. It inspects both offline filesystems for the expected shell, display manager, logo and default wallpaper. **This does not boot the image.** A passing checksum verifies the download against its companion file; it is not a release signature.
+The script checks the checksum, BIOS and EFI boot entries, live desktop and Calamares branding. It inspects both offline filesystems for the expected shell, display manager, logo and default wallpaper. **This does not boot the image.** A passing checksum verifies the download against its companion file; it is not a release signature.
 
 ## Boot and install offline
 
-1. Use a disposable UEFI VM with Secure Boot off **in the VM only**, exactly one blank virtual disk (32 GB or more), and no physical disks passed through. Start a fresh disk for each run.
-2. Boot the ISO. Check the `live` session, welcome page, wallpaper picker, browser, audio and `nmcli device status`. Start **«Установить PaworaOS»** (Install PaworaOS).
+1. Run the matrix once with legacy BIOS (e.g. SeaBIOS) and once with UEFI (e.g. OVMF, Secure Boot off **in the VM only**). Use the same firmware for installation and first boot. Give the disposable VM exactly one blank virtual disk (32 GB or more), and no physical disks passed through. Start a fresh disk for each run.
+2. Boot the ISO. Check the `live` session, welcome page, wallpaper picker, browser, audio and `nmcli device status`. Start **Install PaworaOS** from the bottom panel without opening the overview or menu. Verify the setup page and the wallpaper slideshow are legible at the VM’s native resolution.
 3. Disconnect the virtual network. Leave optional apps unchecked and select no AUR helper. On **«Окружение и программы»**, check the default, then test all four choices below. Complete the installation, detach the ISO and boot from disk.
 
 | Live ISO | Target desktop | Expected login manager |
@@ -37,7 +37,7 @@ pacman -Q lib32-glibc lib32-gcc-libs lib32-mesa
 getent passwd live
 ```
 
-Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, and `multilib` in the repository list. The last command should find **no** live user. Autologin should be off. Reconnect the network and test a full `sudo pacman -Syu`, then reboot.
+Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, and `multilib` in the repository list. The last command should find **no** live user. Autologin should be off and the installer should no longer be pinned. In `lsblk -o NAME,PTTYPE,FSTYPE,MOUNTPOINTS`, expect `dos` (MBR) on BIOS, or `gpt` with an ESP mounted at `/boot/efi` on UEFI. Reconnect the network and test a full `sudo pacman -Syu`, then reboot.
 
 ## Exercise installer choices and refusals
 

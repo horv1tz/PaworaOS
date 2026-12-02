@@ -16,7 +16,14 @@ for flavor in gnome kde; do
     grep -Fxq '[multilib]' "$root/etc/pacman.conf"
     [[ -s $root/etc/calamares/branding/paworaos/notesqml.qml && -f $root/usr/lib/calamares/modules/pawora/module.desc ]]
     branding=$root/etc/calamares/branding/paworaos
-    grep -Fxq 'slideshow: [paworaos.png]' "$branding/branding.desc"
+    grep -Fxq 'slideshow: show.qml' "$branding/branding.desc"
+    [[ -s $branding/show.qml && -s $branding/welcome.svg && -f $root/usr/local/share/applications/calamares.desktop ]]
+    if [[ $flavor == gnome ]]; then
+        grep -Fxq gnome-shell-extension-dash-to-panel "$packages"
+        grep -q "favorite-apps=.*'calamares.desktop'" "$root/usr/share/glib-2.0/schemas/99_paworaos_live.gschema.override"
+    else
+        grep -Fq 'applications:calamares.desktop' "$root/usr/share/plasma/look-and-feel/org.pawora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
+    fi
     cmp "$branding/paworaos.png" "$root/usr/share/icons/hicolor/256x256/apps/paworaos.png"
     pack=$repo/assets/Pawora-OS-Wallpapers
     cmp "$pack/CREDITS.txt" "$root/usr/share/doc/pawora-wallpapers/CREDITS.txt"

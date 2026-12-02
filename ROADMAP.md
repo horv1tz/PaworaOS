@@ -2,15 +2,21 @@
 
 [← PaworaOS](README.md) · **English** · [Русский](ROADMAP.ru.md)
 
-The next milestone is to pass [all four installation paths in a UEFI VM](docs/TESTING.md). The gates below describe what must be demonstrated, not features already certified for release.
+The next milestone is to pass [all four installation paths in both BIOS and UEFI VMs](docs/TESTING.md). The gates below describe what must be demonstrated, not features already certified for release.
 
 | Stage | Work | Ready when |
 | --- | --- | --- |
 | 0 · Foundation | Two archiso editions, upstream pacman, PaworaOS identity, logo and welcome page. | Both profiles generate from a clean `releng` profile without root. Neither edition directly pulls in the other display manager. |
-| 1 · Live preview | Build both ISOs on Arch. Check wallpapers, light/dark appearance and RU/EN language and keyboard settings. | Both boot in UEFI VMs; login, network, audio, file manager and browser work. The welcome page opens offline. |
+| 1 · Live preview | Build both ISOs on Arch. Check wallpapers, light/dark appearance and RU/EN language and keyboard settings. | Both boot in BIOS and UEFI VMs; login, network, audio, file manager and browser work. The welcome page opens offline. |
 | 2 · Empty-disk installation | Exercise offline Calamares installs, optional apps, multilib and signed helpers. Package `pawora-release`, `pawora-branding` and `pawora-settings-{gnome,kde}`. | Both targets boot without the ISO and update with `pacman -Syu`. No live account, autologin or build-only hooks remain. |
 | 3 · Alongside Windows | Limit the first design to UEFI/GPT, one Windows installation and known unallocated space. Preview every disk change and require confirmation. | Both systems boot after installation and updates on a test copy. Cancelling leaves the disk unchanged. |
 | 4 · First release | Sign images and packages; publish SHA-256 files, release notes and recovery instructions. Consider pre-update Btrfs snapshots and an LTS kernel option afterwards. | Clean installation, dual boot, updates and documented recovery pass testing. |
+
+## Next preview improvements
+
+1. Automate the boot and first-reboot tests with SeaBIOS and OVMF. Save screenshots of the live panel and installer with each run.
+2. Add a read-only preflight card **before confirmation** showing firmware mode, target disk size and the chosen desktop. Flag online-only options when the VM is offline.
+3. Translate the custom installer pages and errors into English and Russian; test keyboard navigation and a small display in each language.
 
 ## Windows dual boot: design constraints, not installation instructions
 
