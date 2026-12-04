@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=PaworaOS Orbit
+Description=PaworaOS wordmark and a breathing status light
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/paworaos
+ScriptFile=/usr/share/plymouth/themes/paworaos/paworaos.script

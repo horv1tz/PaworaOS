@@ -3,4 +3,5 @@ set -eu
 [ "$#" = 0 ]
 cd /
 export QT_QPA_PLATFORM=xcb
+/usr/bin/python -I /usr/local/lib/pawora-disk-info.py
 exec /usr/bin/calamares

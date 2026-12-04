@@ -66,6 +66,22 @@ class InstallerTests(unittest.TestCase):
             jobs.install('/', ['vlc'], 'paru')
         command.assert_not_called()
 
+    def test_readonly_install_review_and_boot_artwork(self):
+        settings = (ROOT / 'overlay/etc/calamares/settings.conf').read_text()
+        self.assertIn('notesqml@review', settings)
+        self.assertLess(settings.index('users, notesqml@review, summary'), settings.index('exec:'))
+        review = (ROOT / 'overlay/etc/calamares/branding/paworaos/review.qml').read_text()
+        self.assertIn('Network.checkHasInternet()', review)
+        self.assertIn('firmwareType', review)
+        self.assertIn('Session.disk', review)
+        self.assertIn('The disk is rechecked before any changes.', review)
+        self.assertTrue((ROOT / 'overlay/usr/local/lib/pawora-disk-info.py').is_file())
+        self.assertTrue((ROOT / 'boot-artwork/root/usr/share/plymouth/themes/paworaos/paworaos.script').is_file())
+        self.assertTrue((ROOT / 'boot-artwork/grub/theme.txt').is_file())
+        partition = (ROOT / 'overlay/etc/calamares/modules/partition.conf').read_text()
+        self.assertNotIn('defaultPartitionTableType: gpt', partition)
+        self.assertIn('defaultPartitionTableType', partition)
+
     def test_sequence_and_multilib(self):
         settings = (ROOT / 'overlay/etc/calamares/settings.conf').read_text()
         self.assertIn('exec: [ pawora@check, partition, mount, unpackfs', settings)

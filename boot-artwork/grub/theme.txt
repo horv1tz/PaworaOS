@@ -1,0 +1,24 @@
+# Keep GRUB's keyboard navigation, recovery entries, editor and console intact.
+title-text: "PaworaOS   /   Rolling"
+title-color: "#f6efff"
+desktop-image: "orbit.png"
+desktop-color: "#201d32"
+terminal-font: "Unicode 16"
++ boot_menu {
+    left = 8%
+    top = 33%
+    width = 84%
+    height = 50%
+    item_height = 30
+    item_padding = 4
+    item_color = "#d2cadf"
+    selected_item_color = "#ffffff"
+    selected_item_pixmap_style = "selected_*.png"
+}
++ label {
+    id = "__timeout__"
+    left = 8%
+    top = 85%
+    color = "#e4d7ff"
+    text = "Starting in %d seconds"
+}

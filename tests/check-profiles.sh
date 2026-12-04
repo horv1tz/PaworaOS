@@ -16,6 +16,11 @@ for flavor in gnome kde; do
     grep -Fxq '[multilib]' "$root/etc/pacman.conf"
     [[ -s $root/etc/calamares/branding/paworaos/notesqml.qml && -f $root/usr/lib/calamares/modules/pawora/module.desc ]]
     branding=$root/etc/calamares/branding/paworaos
+    grep -Fxq plymouth "$packages"
+    [[ -s $root/usr/share/plymouth/themes/paworaos/paworaos.script && -s $root/usr/share/plymouth/themes/paworaos/logo.png ]]
+    grep -REiq 'splash archisobasedir=' "$profile/efiboot" "$profile/syslinux"
+    grep -Fxq 'qmlFilename: review' "$root/etc/calamares/modules/pawora-review.conf"
+    [[ -s $branding/review.qml && -s $branding/gnome.jpg && -s $branding/kde.jpg ]]
     grep -Fxq 'slideshow: show.qml' "$branding/branding.desc"
     [[ -s $branding/show.qml && -s $branding/welcome.svg && -f $root/usr/local/share/applications/calamares.desktop ]]
     if [[ $flavor == gnome ]]; then

@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Install
+Type = Package
+Target = plymouth
+
+[Action]
+Description = Select the PaworaOS splash before generating the initial ramdisk
+When = PostTransaction
+Exec = /usr/bin/plymouth-set-default-theme paworaos

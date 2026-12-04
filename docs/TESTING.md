@@ -11,13 +11,17 @@ bash tests/check-iso.sh gnome out
 bash tests/check-iso.sh kde out
 ```
 
-The script checks the checksum, BIOS and EFI boot entries, live desktop and Calamares branding. It inspects both offline filesystems for the expected shell, display manager, logo and default wallpaper. **This does not boot the image.** A passing checksum verifies the download against its companion file; it is not a release signature.
+The script checks the checksum, BIOS and EFI boot entries, the live desktop and Calamares branding. It inspects both offline filesystems, the installed GRUB theme and the custom Plymouth theme packed into the live and target initramfs images. **This does not boot the image.** A passing checksum verifies the download against its companion file; it is not a release signature.
+
+## Automated smoke test
+
+The ISO workflow exercises two offline paths on QEMU/KVM: **BIOS: GNOME → KDE Plasma** and **UEFI: KDE Plasma → GNOME**. Each uses a fresh virtual disk and no network adapter. After Calamares finishes, QEMU starts again without the ISO. The `vm-*` artifacts contain screenshots, including the last screen if automation fails. The other combinations still need the manual matrix below.
 
 ## Boot and install offline
 
 1. Run the matrix once with legacy BIOS (e.g. SeaBIOS) and once with UEFI (e.g. OVMF, Secure Boot off **in the VM only**). Use the same firmware for installation and first boot. Give the disposable VM exactly one blank virtual disk (32 GB or more), and no physical disks passed through. Start a fresh disk for each run.
-2. Boot the ISO. Check the `live` session, welcome page, wallpaper picker, browser, audio and `nmcli device status`. Start **Install PaworaOS** from the bottom panel without opening the overview or menu. Verify the setup page and the wallpaper slideshow are legible at the VM’s native resolution.
-3. Disconnect the virtual network. Leave optional apps unchecked and select no AUR helper. On **«Окружение и программы»**, check the default, then test all four choices below. Complete the installation, detach the ISO and boot from disk.
+2. Boot the ISO. Check the `live` session, welcome page, wallpaper picker, browser, audio and `nmcli device status`. Start **Install PaworaOS** from the bottom panel without opening the overview or menu. Check the labelled desktop preview cards and the installation review at the VM’s native resolution.
+3. Disconnect the virtual network. Leave optional apps unchecked and select no AUR helper. On the desktop cards, check the default, then test all four choices below. Complete the installation, detach the ISO and boot from disk.
 
 | Live ISO | Target desktop | Expected login manager |
 | --- | --- | --- |

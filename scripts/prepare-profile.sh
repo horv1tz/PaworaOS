@@ -29,6 +29,7 @@ printf '\n[paworaos]\nSigLevel = Required DatabaseRequired\nServer = file://%s\n
 cp "$root/etc/pacman.conf" "$root/usr/share/paworaos/pacman.conf"
 branding=$root/etc/calamares/branding/paworaos
 python3 "$repo/scripts/install-artwork.py" "$root" "$edition"
+python3 "$repo/scripts/generate-desktop-previews.py" "$branding"
 cp "$root/usr/share/icons/hicolor/256x256/apps/paworaos.png" "$branding/"
 printf 'var liveDesktop = "%s";\n' "$edition" > "$branding/LiveDefaults.js"
 printf '\nfile_permissions["/usr/local/lib/pawora-launch"]="0:0:755"\n' >> "$out/profiledef.sh"
@@ -42,6 +43,7 @@ for dir in efiboot syslinux grub; do
         -e "s/Arch Linux install medium/PaworaOS ${edition^^} Live/g" \
         -e 's/^MENU TITLE Arch Linux$/MENU TITLE PaworaOS/' \
         -e '/^MENU BACKGROUND splash.png$/d' \
+        -e '/accessibility=/! s/archisobasedir=/splash archisobasedir=/' \
         -e 's/It allows you to install Arch Linux or perform system maintenance./Try the PaworaOS desktop without installing./' \
         -e 's/It allows you to install Arch Linux or perform system maintenance with speech feedback./Try the PaworaOS desktop with speech feedback./' {} +
 done

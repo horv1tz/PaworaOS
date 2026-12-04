@@ -24,7 +24,7 @@ for desktop in gnome kde; do
     target=$run/target-$desktop
     mkdir "$target"
     # Stage before pacstrap so GLib's and hicolor's install hooks update their caches.
-    python3 "$repo/scripts/install-artwork.py" "$target" "$desktop"
+    python3 "$repo/scripts/install-artwork.py" "$target" "$desktop" --target
     mapfile -t packages < <(sort -u "$repo/profiles/"{common,target,"$desktop"}.packages)
     # Share downloaded packages between the two independent roots and archiso.
     pacstrap -K -c -C "$live/etc/pacman.conf" "$target" "${packages[@]}"
@@ -36,7 +36,17 @@ for desktop in gnome kde; do
     dm=gdm; [[ $desktop != kde ]] || dm=sddm
     systemctl --root="$target" enable NetworkManager.service systemd-resolved.service "$dm.service"
     systemctl --root="$target" set-default graphical.target
-    printf '\nGRUB_DISTRIBUTOR="PaworaOS"\n' >> "$target/etc/default/grub"
+    cat >> "$target/etc/default/grub" <<'GRUB'
+
+GRUB_DISTRIBUTOR="PaworaOS"
+GRUB_THEME="/boot/grub/themes/paworaos/theme.txt"
+GRUB_TERMINAL_OUTPUT="gfxterm"
+GRUB_TIMEOUT_STYLE="menu"
+GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} splash"
+GRUB
+    # Fail the build rather than shipping a splash that cannot load at boot.
+    [[ $(arch-chroot "$target" plymouth-set-default-theme) == paworaos ]]
+    arch-chroot "$target" mkinitcpio -P
     # Do not ship host-specific state or the private local pacman signing key.
     if findmnt -rn -o TARGET | grep -F -- "$target/" >/dev/null; then echo 'Target still has mounts; refusing to package it.' >&2; exit 1; fi
     rm -rf "$target/etc/pacman.d/gnupg"; rm -f "$target/var/lib/systemd/random-seed"; : > "$target/etc/machine-id"

@@ -15,6 +15,12 @@ xorriso -indev "$iso" -report_el_torito plain > "$tmp/boot.txt"
 grep -Eq 'El Torito boot img.*BIOS' "$tmp/boot.txt" || { echo 'Missing legacy BIOS boot entry' >&2; exit 1; }
 grep -Eq 'El Torito boot img.*UEFI' "$tmp/boot.txt" || { echo 'Missing EFI boot entry' >&2; exit 1; }
 xorriso -osirrox on -indev "$iso" -extract /arch/x86_64/airootfs.sfs "$tmp/live.sfs"
+xorriso -osirrox on -indev "$iso" -extract /arch/boot/x86_64/initramfs-linux.img "$tmp/initramfs"
+check_splash() {
+    lsinitcpio -l "$tmp/initramfs" > "$tmp/initramfs-files"
+    grep -Eq '(^|/)usr/share/plymouth/themes/paworaos/paworaos.script$' "$tmp/initramfs-files" || { echo 'Missing Plymouth theme in initramfs' >&2; exit 1; }
+}
+check_splash
 unsquashfs -cat "$tmp/live.sfs" etc/calamares/settings.conf > "$tmp/installer.conf"
 grep -Fxq 'branding: paworaos' "$tmp/installer.conf"
 unsquashfs -ls "$tmp/live.sfs" "usr/bin/$live_shell" | grep -Fx "squashfs-root/usr/bin/$live_shell" >/dev/null
@@ -28,9 +34,11 @@ for desktop in gnome kde; do
     icon=usr/share/icons/hicolor/256x256/apps/paworaos.png
     orbit=usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png
     bios=usr/lib/grub/i386-pc/modinfo.sh
-    unsquashfs -ls "$tmp/target.sfs" usr > "$tmp/files.txt"
+    unsquashfs -cat "$tmp/target.sfs" boot/initramfs-linux.img > "$tmp/initramfs"
+    check_splash
+    unsquashfs -ls "$tmp/target.sfs" usr boot/grub/themes/paworaos > "$tmp/files.txt"
     if grep -Fxq squashfs-root/usr/local/share/applications/calamares.desktop "$tmp/files.txt"; then echo 'Live installer leaked into target' >&2; exit 1; fi
-    for asset in "$icon" "$orbit" "$bios"; do grep -Fxq "squashfs-root/$asset" "$tmp/files.txt" || { echo "Missing $asset in $desktop target" >&2; exit 1; }; done
+    for asset in "$icon" "$orbit" "$bios" boot/grub/themes/paworaos/{theme.txt,orbit.png,selected_c.png}; do grep -Fxq "squashfs-root/$asset" "$tmp/files.txt" || { echo "Missing $asset in $desktop target" >&2; exit 1; }; done
     grep -Fxq "squashfs-root/usr/bin/$shell" "$tmp/files.txt" || { echo "Missing $shell in $desktop target" >&2; exit 1; }
     if grep -Fxq "squashfs-root/usr/bin/$other" "$tmp/files.txt"; then echo "Unexpected $other in $desktop target" >&2; exit 1; fi
     unsquashfs -ll "$tmp/target.sfs" etc/systemd/system/display-manager.service | grep -E "display-manager\\.service -> (.*/)?${dm}\\.service$" >/dev/null
