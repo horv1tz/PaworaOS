@@ -21,6 +21,7 @@ for flavor in gnome kde; do
     grep -REiq 'splash archisobasedir=' "$profile/efiboot" "$profile/syslinux"
     grep -Fxq 'qmlFilename: review' "$root/etc/calamares/modules/pawora-review.conf"
     [[ -s $branding/review.qml && -s $branding/gnome.jpg && -s $branding/kde.jpg ]]
+    [[ -s $branding/InstallerPage.qml && -s $branding/stylesheet.qss ]]
     grep -Fxq 'slideshow: show.qml' "$branding/branding.desc"
     [[ -s $branding/show.qml && -s $branding/welcome.svg && -f $root/usr/local/share/applications/calamares.desktop ]]
     if [[ $flavor == gnome ]]; then

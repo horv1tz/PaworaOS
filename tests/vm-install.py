@@ -4,6 +4,7 @@ import argparse
 import csv
 import io
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -13,6 +14,8 @@ import subprocess as sp
 import tempfile
 import time
 from contextlib import contextmanager
+from hashlib import file_digest
+import struct
 
 from PIL import Image
 
@@ -21,21 +24,35 @@ class Console:
     def __init__(self, path, process, work):
         self.work = work
         self.sock = socket.socket(socket.AF_UNIX)
-        for _ in range(100):
-            if process.poll() is not None:
-                raise RuntimeError('QEMU stopped before opening QMP')
+        try:
+            for _ in range(100):
+                if process.poll() is not None:
+                    raise RuntimeError(f'QEMU stopped before opening QMP (exit {process.returncode})')
+                try:
+                    self.sock.connect(str(path))
+                    break
+                except (FileNotFoundError, ConnectionRefusedError):
+                    time.sleep(.1)
+            else:
+                raise TimeoutError(f'QEMU did not open QMP at {path}; use a short native Linux TMPDIR')
+            self.sock.settimeout(30)
+            self.stream = self.sock.makefile('rb')
             try:
-                self.sock.connect(str(path))
-                break
-            except (FileNotFoundError, ConnectionRefusedError):
-                time.sleep(.1)
-        self.sock.settimeout(30)
-        self.stream = self.sock.makefile('rb')
-        assert 'QMP' in self.receive()
-        self.call('qmp_capabilities')
+                if 'QMP' not in self.receive():
+                    raise RuntimeError('Missing QMP greeting')
+                self.call('qmp_capabilities')
+            except BaseException:
+                self.stream.close()
+                raise
+        except BaseException:
+            self.sock.close()
+            raise
 
     def receive(self):
-        return json.loads(self.stream.readline())
+        reply = self.stream.readline()
+        if not reply:
+            raise RuntimeError('QEMU closed the QMP connection')
+        return json.loads(reply)
 
     def call(self, cmd, **args):
         self.sock.sendall(json.dumps({'execute': cmd, 'arguments': args}).encode() + b'\n')
@@ -97,17 +114,35 @@ class Console:
         time.sleep(.8)
 
 
+def qemu_path(path):
+    # Commas otherwise introduce new QEMU options inside -drive and -qmp.
+    return str(path).replace(',', ',,')
+
+
 @contextmanager
-def boot(work, firmware, evidence, iso=None):
+def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm'):
     sock = work / 'qmp'; sock.unlink(missing_ok=True)
-    cmd = ['qemu-system-x86_64', '-machine', 'q35,accel=kvm', '-cpu', 'host', '-smp', '2', '-m', '4096', '-display', 'none', '-device', 'virtio-vga', '-device', 'qemu-xhci', '-device', 'usb-tablet', '-nic', 'none', '-qmp', f'unix:{sock},server=on,wait=off', '-drive', f'if=virtio,format=qcow2,file={work}/disk.qcow2']
+    cpu = 'host' if accel == 'kvm' else 'max'
+    cmd = ['qemu-system-x86_64', '-machine', f'q35,accel={accel}', '-cpu', cpu,
+           '-smp', '2', '-m', '4096', '-display', 'none', '-device', 'virtio-vga',
+           '-device', 'qemu-xhci', '-device', 'usb-tablet', '-nic', 'none',
+           '-qmp', f'unix:{qemu_path(sock)},server=on,wait=off',
+           '-drive', f'if=virtio,format=qcow2,file={qemu_path(work / "disk.qcow2")}']
     if firmware == 'uefi':
         ovmf = Path('/usr/share/OVMF')
         nvram = work / 'vars.fd'
         if not nvram.exists():
             shutil.copyfile(ovmf/'OVMF_VARS_4M.fd', nvram)
-        cmd += ['-drive', f'if=pflash,format=raw,unit=0,readonly=on,file={ovmf}/OVMF_CODE_4M.fd', '-drive', f'if=pflash,format=raw,unit=1,file={nvram}']
-    if iso:
+        cmd += ['-drive', f'if=pflash,format=raw,unit=0,readonly=on,file={ovmf}/OVMF_CODE_4M.fd',
+                '-drive', f'if=pflash,format=raw,unit=1,file={qemu_path(nvram)}']
+    if other_disk is not None:
+        cmd += ['-drive', f'if=virtio,index=1,format=raw,file={qemu_path(other_disk)}']
+    if iso and firmware == 'uefi':
+        # Present the hybrid ISO as a USB disk, with all writes redirected to a
+        # temporary overlay. This exercises the installer USB exclusion path.
+        cmd += ['-drive', f'if=none,id=installmedia,format=raw,snapshot=on,file={qemu_path(iso)}',
+                '-device', 'usb-storage,drive=installmedia,bootindex=1']
+    elif iso:
         cmd += ['-boot', 'order=d', '-cdrom', str(iso)]
     with sp.Popen(cmd) as proc:
         console = None
@@ -116,21 +151,43 @@ def boot(work, firmware, evidence, iso=None):
             yield console
         except Exception:
             if console and proc.poll() is None:
-                console.snap(evidence/'failure.png')
+                try:
+                    console.snap(evidence/'failure.png')
+                except Exception as error:
+                    print(f'Could not save failure screenshot: {error}', flush=True)
             raise
         finally:
             if console:
                 console.stream.close(); console.sock.close()
-            proc.terminate(); proc.wait(timeout=20)
+            proc.terminate()
+            try:
+                proc.wait(timeout=20)
+            except sp.TimeoutExpired:
+                proc.kill()
+                proc.wait()
 
 
-def test(iso, live, evidence):
-    target, fw, dm = ('kde', 'bios', 'sddm') if live == 'gnome' else ('gnome', 'uefi', 'gdm')
+def test(iso, evidence, fw, target, accel):
+    dm = 'gdm' if target == 'gnome' else 'sddm'
     password = 'Vm!' + secrets.token_hex(9)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         sp.run(['qemu-img','create','-f','qcow2',str(work/'disk.qcow2'),'40G'], check=True)
-        with boot(work, fw, evidence, iso) as c:
+        other_disk = None
+        if fw == 'uefi':
+            # A second disk has a partition table, so it cannot be a target.
+            # Attach it writable and verify that the installer leaves it alone.
+            other_disk = work / 'other.raw'
+            mbr = bytearray(512)
+            mbr[450] = 0x83
+            struct.pack_into('<II', mbr, 454, 2048, 32768)
+            mbr[510:512] = b'\x55\xaa'
+            with other_disk.open('wb') as disk:
+                disk.write(mbr)
+                disk.truncate(32 * 2**20)
+            with other_disk.open('rb') as disk:
+                checksum = file_digest(disk, 'sha256').digest()
+        with boot(work, fw, evidence, iso, other_disk, accel=accel) as c:
             # Both live shells expose their command runner with Alt+F2.
             for _ in range(12):
                 time.sleep(12); c.key('alt','f2'); time.sleep(1)
@@ -152,8 +209,12 @@ def test(iso, live, evidence):
             c.find('Installation plan'); c.find('Nothing'); c.snap(evidence/'review.png')
             c.find('Next', click=True); c.find('Install', click=True); c.find('Install Now', click=True)
             c.find('All done', timeout=1500); c.snap(evidence/'installed.png')
-        # New QEMU process: same virtual disk/NVRAM, absolutely no optical media.
-        with boot(work, fw, evidence) as c:
+        if other_disk is not None:
+            with other_disk.open('rb') as disk:
+                if file_digest(disk, 'sha256').digest() != checksum:
+                    raise RuntimeError('The installer modified the non-target disk')
+        # New QEMU process: target disk and NVRAM only.
+        with boot(work, fw, evidence, accel=accel) as c:
             for _ in range(18):
                 time.sleep(6); c.key('ctrl','alt','f3')
                 try:
@@ -176,7 +237,20 @@ def test(iso, live, evidence):
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('live', choices=('gnome','kde')); p.add_argument('iso',type=Path); p.add_argument('evidence',type=Path)
-    args = p.parse_args(); image = args.iso.resolve(strict=True)
-    if not image.is_file() or image.suffix != '.iso': p.error('expected a regular ISO file')
-    args.evidence.mkdir(parents=True,exist_ok=True); test(image,args.live,args.evidence.resolve())
+    p.add_argument('live', choices=('gnome', 'kde'))
+    p.add_argument('iso', type=Path)
+    p.add_argument('evidence', type=Path)
+    p.add_argument('--firmware', required=True, choices=('bios', 'uefi'))
+    p.add_argument('--target', required=True, choices=('gnome', 'kde'))
+    p.add_argument('--accel', choices=('kvm', 'tcg'), default='kvm',
+                   help='KVM by default; use tcg for slower software emulation on Linux/WSL without KVM access')
+    args = p.parse_args()
+    image = args.iso.resolve()
+    if not image.is_file() or not image.name.startswith(f'paworaos-{args.live}-') or image.suffix != '.iso':
+        p.error(f'expected an ISO named paworaos-{args.live}-*.iso')
+    if os.name == 'nt':
+        p.error('run this tester inside Linux or WSL, not with native Windows Python')
+    if args.accel == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
+        p.error('/dev/kvm is not accessible; pass --accel tcg to run without KVM')
+    args.evidence.mkdir(parents=True, exist_ok=True)
+    test(image, args.evidence.resolve(), args.firmware, args.target, args.accel)

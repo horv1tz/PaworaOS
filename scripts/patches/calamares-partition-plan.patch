@@ -1,0 +1,59 @@
+diff --git a/src/modules/partition/core/PartitionCoreModule.cpp b/src/modules/partition/core/PartitionCoreModule.cpp
+--- a/src/modules/partition/core/PartitionCoreModule.cpp
++++ b/src/modules/partition/core/PartitionCoreModule.cpp
+@@ -37,6 +37,8 @@
+ #include "jobs/ResizeVolumeGroupJob.h"
+ #include "jobs/SetPartitionFlagsJob.h"
+ 
++#include "GlobalStorage.h"
++#include "JobQueue.h"
+ #ifdef DEBUG_PARTITION_BAIL_OUT
+ #include "JobExample.h"
+ #endif
+@@ -648,6 +650,8 @@ PartitionCoreModule::jobs( const Config* config ) const
+ {
+     Calamares::JobList lst;
+     QList< Device* > devices;
++    QString planDisk;
++    int writeDiskCount = 0;
+ 
+ #ifdef DEBUG_PARTITION_UNSAFE
+ #ifdef DEBUG_PARTITION_BAIL_OUT
+@@ -688,12 +692,25 @@ PartitionCoreModule::jobs( const Config* config ) const
+ #ifdef DEBUG_PARTITION_SKIP
+         cWarning() << Logger::SubEntry << "Skipping jobs for" << info->device.data()->deviceNode();
+ #else
++        if ( !info->jobs().isEmpty() )
++        {
++            planDisk = info->device->deviceNode();
++            ++writeDiskCount;
++        }
+         lst << info->jobs();
+ #endif
+         devices << info->device.data();
+     }
++
++    // Export the actual write target at queue construction, before the
++    // PaworaOS preflight job runs. An empty path signals an ambiguous plan.
++    auto* gs = Calamares::JobQueue::instance()->globalStorage();
++    gs->insert( "paworaPlanDisk", writeDiskCount == 1 ? planDisk : QString() );
++    gs->insert( "paworaPlanErase", config->installChoice() == Config::Erase );
++    gs->insert( "paworaPlanBootDisk", m_bootLoaderInstallPath );
++
+     lst << Calamares::job_ptr( new FillGlobalStorageJob( config, devices, m_bootLoaderInstallPath ) );
+     lst << automountControl;
+ 
+     return lst;
+ }
+diff --git a/src/modules/partition/gui/ChoicePage.cpp b/src/modules/partition/gui/ChoicePage.cpp
+--- a/src/modules/partition/gui/ChoicePage.cpp
++++ b/src/modules/partition/gui/ChoicePage.cpp
+@@ -693,6 +693,8 @@ ChoicePage::onLeave()
+ {
+     Calamares::GlobalStorage* gs = Calamares::JobQueue::instance()->globalStorage();
++    const auto* paworaDisk = selectedDevice();
++    gs->insert( "paworaSelectedDisk", paworaDisk ? paworaDisk->deviceNode() : QString() );
+     const bool useLuksPassphrase = ( m_encryptWidget->state() == EncryptWidget::Encryption::Confirmed );
+     const QString storedLuksPassphrase
+         = useLuksPassphrase ? Calamares::String::obscure( m_encryptWidget->passphrase() ) : QString();
+     gs->insert( "luksPassphrase", storedLuksPassphrase );

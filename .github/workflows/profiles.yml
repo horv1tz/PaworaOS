@@ -10,4 +10,34 @@ jobs:
       - uses: actions/checkout@v4
       - run: pacman -Syu --needed --noconfirm archiso python python-pillow
       - run: bash tests/check-profiles.sh
-      - run: python tests/test_installer.py
+      - run: python -m unittest discover -s tests -p 'test_*.py'
+  release-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/check-release-signatures.sh
+  wsl-wrapper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/check-wsl-build.sh
+  installer-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PySide6-Essentials==6.8.3 pillow
+      - run: python tests/check-installer-ui.py --screenshots evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-ui
+          path: evidence/*.png
+          retention-days: 7

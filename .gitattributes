@@ -2,3 +2,5 @@
 *.png binary
 *.jpg binary
 *.iso binary
+# Unified diffs use one space for an empty context line.
+scripts/patches/*.patch whitespace=-blank-at-eol

@@ -1,0 +1,21 @@
+post_install() {
+    local path=/etc/os-release upstream=../usr/lib/os-release pawora=../usr/share/paworaos/os-release
+    local current
+    current=$(readlink -- "$path") || current=
+    # Arch's fallback symlink is created by systemd-tmpfiles, not owned by
+    # filesystem. Preserve a locally supplied file or different custom link.
+    if [[ ( ! -e $path && ! -L $path ) || $current == "$upstream" ]]; then
+        ln -sfnT -- "$pawora" "$path"
+    fi
+}
+
+post_upgrade() {
+    post_install
+}
+
+post_remove() {
+    local path=/etc/os-release
+    if [[ $(readlink -- "$path") == ../usr/share/paworaos/os-release ]]; then
+        ln -sfnT -- ../usr/lib/os-release "$path"
+    fi
+}

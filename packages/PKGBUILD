@@ -1,0 +1,41 @@
+# Build all four data packages from the local snapshot made by
+# scripts/build-installer-repo.sh. Bump pkgrel when changing the packaged data.
+pkgbase=pawora-desktop
+pkgname=(pawora-release pawora-branding pawora-settings-gnome pawora-settings-kde)
+pkgver=0.1.0
+pkgrel=1
+arch=(any)
+# No project-wide license is declared. Wallpaper licenses are listed separately.
+license=(LicenseRef-PaworaOS-Not-Declared)
+makedepends=(python python-pillow)
+options=(!strip !debug)
+source=(pawora-packaging.tar.gz)
+sha256sums=(SKIP) # Generated from the trusted local checkout; never fetched.
+
+package_pawora-release() {
+    pkgdesc='PaworaOS release identity for Arch-based installations'
+    depends=(coreutils filesystem)
+    install=pawora-release.install
+    install -Dm644 "$srcdir/overlay/usr/share/paworaos/os-release" "$pkgdir/usr/share/paworaos/os-release"
+}
+
+package_pawora-branding() {
+    pkgdesc='PaworaOS wallpapers, system icon, and Plymouth and GRUB themes'
+    license=(LicenseRef-PaworaOS-Not-Declared CC-BY-2.0 CC0-1.0 LicenseRef-Public-Domain)
+    depends=(hicolor-icon-theme mkinitcpio plymouth)
+    backup=(etc/mkinitcpio.conf.d/zz-pawora-splash.conf)
+    python3 -B "$srcdir/scripts/install-artwork.py" "$pkgdir" --component branding --target
+}
+
+package_pawora-settings-gnome() {
+    pkgdesc='PaworaOS wallpaper defaults for GNOME'
+    depends=(gsettings-desktop-schemas pawora-branding)
+    python3 -B "$srcdir/scripts/install-artwork.py" "$pkgdir" gnome --component settings
+}
+
+package_pawora-settings-kde() {
+    pkgdesc='PaworaOS look and feel for KDE Plasma'
+    depends=(pawora-branding plasma-workspace)
+    backup=(etc/xdg/kdeglobals)
+    python3 -B "$srcdir/scripts/install-artwork.py" "$pkgdir" kde --component settings
+}

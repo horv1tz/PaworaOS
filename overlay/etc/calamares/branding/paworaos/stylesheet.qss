@@ -1,0 +1,67 @@
+/* Native Qt Widgets used by Calamares. Other controls keep the desktop palette. */
+QWidget#sidebarApp {
+    background-color: #15252f;
+    border-right: 1px solid #2e4653;
+}
+
+QLabel#logoApp {
+    padding: 8px;
+}
+
+QPushButton#view-button-back,
+QPushButton#view-button-cancel,
+QPushButton#view-button-next {
+    min-height: 24px;
+    padding: 4px 12px;
+    border-radius: 7px;
+}
+
+QPushButton#view-button-back,
+QPushButton#view-button-cancel {
+    color: palette(button-text);
+    background-color: palette(button);
+    border: 1px solid palette(mid);
+}
+
+QPushButton#view-button-back:hover,
+QPushButton#view-button-cancel:hover {
+    border-color: #218570;
+}
+
+QPushButton#view-button-next {
+    color: #102b25;
+    background-color: #8ee3cd;
+    border: 1px solid #418f80;
+    font-weight: bold;
+}
+
+QPushButton#view-button-next:hover { background-color: #adf1e0; }
+QPushButton#view-button-next:pressed { background-color: #6bc7b1; }
+
+QPushButton#view-button-back:disabled,
+QPushButton#view-button-cancel:disabled,
+QPushButton#view-button-next:disabled {
+    color: palette(mid);
+    background-color: palette(window);
+    border: 1px solid palette(mid);
+}
+
+QPushButton#view-button-back:focus,
+QPushButton#view-button-cancel:focus,
+QPushButton#view-button-next:focus {
+    border: 2px solid #166754;
+    padding: 3px 11px;
+}
+
+QProgressBar#exec-progress {
+    border: 1px solid palette(mid);
+    border-radius: 5px;
+    text-align: center;
+    background-color: palette(base);
+    color: palette(text);
+}
+
+QProgressBar#exec-progress::chunk {
+    border-radius: 4px;
+    background-color: #65bda7;
+}

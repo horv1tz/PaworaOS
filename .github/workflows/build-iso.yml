@@ -92,16 +92,16 @@ jobs:
           retention-days: 7
 
   vm-install:
-    name: Offline first boot (${{ matrix.path }})
+    name: Offline first boot (${{ matrix.firmware }}, ${{ matrix.edition }} → ${{ matrix.target }})
     needs: iso
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { edition: gnome, path: BIOS-GNOME-to-Plasma }
-          - { edition: kde, path: UEFI-Plasma-to-GNOME }
+        firmware: [bios, uefi]
+        edition: [gnome, kde]
+        target: [gnome, kde]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,11 +119,12 @@ jobs:
       - name: Exercise the graphical installer, then boot without installation media
         run: |
           (cd image && sha256sum --strict -c *.iso.sha256)
-          /usr/bin/python3 tests/vm-install.py ${{ matrix.edition }} image/*.iso evidence
+          /usr/bin/python3 tests/vm-install.py '${{ matrix.edition }}' image/*.iso evidence \
+            --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vm-${{ matrix.path }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: vm-${{ matrix.firmware }}-${{ matrix.edition }}-to-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: evidence/*.png
           if-no-files-found: warn
           retention-days: 7

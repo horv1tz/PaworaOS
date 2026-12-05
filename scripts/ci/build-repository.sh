@@ -9,7 +9,7 @@ pacman -Syu --needed --noconfirm archiso base-devel git python python-pillow pyt
     polkit-qt6 rust go extra-cmake-modules cmake libglvnd ninja qt6-tools qt6-translations \
     kcoreaddons kpmcore libpwquality qt6-declarative qt6-svg yaml-cpp
 bash tests/check-profiles.sh
-python -B tests/test_installer.py
+python -B -m unittest discover -s tests -p 'test_*.py'
 
 useradd -m builder
 runuser -u builder -- env HOME=/home/builder CMAKE_BUILD_PARALLEL_LEVEL=2 CARGO_BUILD_JOBS=2 bash <<'BUILDER'

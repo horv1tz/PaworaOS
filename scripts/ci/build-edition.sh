@@ -6,7 +6,9 @@ edition=$1
 signer=$2
 pacman-key --init
 pacman-key --populate archlinux
-pacman -Syu --needed --noconfirm archiso arch-install-scripts squashfs-tools libisoburn python-pillow
+# mkinitcpio provides lsinitcpio for inspecting the finished image, not just its build chroot.
+pacman -Syu --needed --noconfirm archiso arch-install-scripts squashfs-tools libisoburn mkinitcpio python-pillow
+bash tests/check-iso.sh --check-tools
 
 tar -C build -xf build/input/installer-repo.tar
 pub=build/installer-repo/paworaos.gpg

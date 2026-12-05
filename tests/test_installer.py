@@ -1,5 +1,6 @@
 import importlib.util
 import tempfile
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -21,6 +22,15 @@ class InstallerTests(unittest.TestCase):
             with self.subTest(text=text, helper=helper), self.assertRaises(ValueError):
                 jobs.selection(text, helper)
 
+    def test_invalid_selection_uses_installer_language(self):
+        data = dict(paworaPackages='--config', paworaHelper='none')
+        api = SimpleNamespace(globalstorage=SimpleNamespace(value=data.get))
+        with patch.dict('sys.modules', libcalamares=api):
+            data['paworaLocale'] = 'en'
+            self.assertIn('Invalid package name', jobs.run()[1])
+            data['paworaLocale'] = 'ru'
+            self.assertIn('Некорректное имя', jobs.run()[1])
+
     def test_one_offline_desktop_per_choice(self):
         config = (ROOT / 'overlay/etc/calamares/modules/unpackfs.conf').read_text()
         with tempfile.TemporaryDirectory() as tmp, patch.object(jobs, 'DATA', Path(tmp)):
@@ -41,25 +51,75 @@ class InstallerTests(unittest.TestCase):
 
     def test_disks(self):
         disk = dict(type='disk', path='/dev/vda', ro=False, mountpoints=[None])
-        self.assertEqual(jobs.blank_disk([disk, dict(type='rom')]), '/dev/vda')
-        for devices in ([], [disk, disk], [dict(disk, children=[{}])], [dict(disk, pttype='gpt')], [dict(disk, fstype='ntfs')], [dict(disk, mountpoints=['/data'])]):
+        other = dict(type='disk', path='/dev/sda', pttype='gpt', children=[{}])
+        self.assertEqual(jobs.blank_disk([other, disk, dict(type='rom')], disk['path']), disk)
+        for devices in ([], [disk, disk], [dict(disk, children=[{}])], [dict(disk, pttype='gpt')],
+                        [dict(disk, fstype='ntfs')], [dict(disk, ro=True)], [dict(disk, mountpoints=['/data'])]):
             with self.subTest(devices=devices), self.assertRaises(ValueError):
-                jobs.blank_disk(devices)
+                jobs.blank_disk(devices, disk['path'])
+        with self.assertRaises(ValueError):
+            jobs.blank_disk([other, disk], other['path'])
+
+    def test_physical_disk_with_install_usb(self):
+        target = dict(type='disk', path='/dev/nvme0n1')
+        iso = dict(fstype='iso9660', label='PAWORA_KDE', uuid='2026-01-02-03-04-05-00',
+                   mountpoints=[jobs.BOOT_MOUNT])
+        usb = dict(iso, type='disk', path='/dev/sda')
+        partitioned_usb = dict(type='disk', path='/dev/sda', pttype='gpt',
+                               children=[dict(iso, type='part', path='/dev/sda1')])
+        for medium in (usb, partitioned_usb):
+            with self.subTest(medium=medium):
+                other = dict(target, path='/dev/sdb', pttype='gpt')
+                self.assertEqual(jobs.blank_disk([medium, other, target], target['path']), target)
+                with self.assertRaisesRegex(ValueError, 'Установочный носитель'):
+                    jobs.blank_disk([medium, target], medium['path'])
+                with self.assertRaises(ValueError):
+                    jobs.blank_disk([medium, target, other], other['path'])
+
+        copied_to_ram = dict(usb, mountpoints=[None])
+        boot_arg = f"archisosearchuuid={iso['uuid']}"
+        for cmdline in (boot_arg, 'archisolabel=PAWORA_KDE'):
+            with self.assertRaisesRegex(ValueError, 'Установочный носитель'):
+                jobs.blank_disk([copied_to_ram, target], usb['path'], cmdline)
+        for cmdline, medium in (('archisosearchuuid=other', copied_to_ram), ('', dict(usb, label='OTHER_ISO'))):
+            with self.assertRaisesRegex(ValueError, 'Выберите пустой диск'):
+                jobs.blank_disk([medium, target], medium['path'], cmdline)
+
+    def test_partition_plan_matches_selection(self):
+        target = '/dev/nvme0n1'
+        self.assertEqual(jobs.partition_target(True, target, target, target, False), target)
+        self.assertEqual(jobs.partition_target(True, target, target, '', True), target)
+        for args in ((True, target, '', '', True), (True, target, '/dev/sda', '', True),
+                     (None, target, target, '', True), (False, target, target, '', True),
+                     (True, target, target, '/dev/sda', False)):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                jobs.partition_target(*args)
 
     def test_firmware_preflight(self):
-        # Boot mode changes the partition layout, never the VM/empty-disk policy.
         for efi, variables, allowed in ((False, False, True), (True, True, True), (True, False, False)):
             with self.subTest(efi=efi, variables=variables), patch.object(jobs, 'Path') as path, patch.object(jobs, 'run_command') as run:
                 path.return_value.is_dir.return_value = efi
                 (path.return_value / 'efivars').is_mount.return_value = variables
-                run.side_effect = ['', '{"blockdevices":[{"type":"disk","path":"/dev/vda"}]}', '', '']
+                path.return_value.read_text.return_value = ''
+                run.side_effect = ['{"blockdevices":[{"type":"disk","path":"/dev/nvme0n1"}]}', '', '']
                 if allowed:
-                    jobs.check([], 'none', '/payload')
-                    self.assertEqual(run.call_args_list[2].args, ('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', '/dev/vda'))
+                    jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1')
+                    self.assertEqual([call.args[0] for call in run.call_args_list], ['lsblk', 'wipefs', 'unsquashfs'])
+                    self.assertEqual(run.call_args_list[1].args,
+                                     ('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', '/dev/nvme0n1'))
                 else:
                     with self.assertRaisesRegex(ValueError, 'EFI'):
-                        jobs.check([], 'none', '/payload')
-                self.assertEqual(run.call_args_list[0].args, ('systemd-detect-virt', '--vm', '--quiet'))
+                        jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '')
+                    run.assert_not_called()
+
+    def test_preflight_refuses_disk_signature(self):
+        with patch.object(jobs, 'Path') as path, patch.object(jobs, 'run_command') as run:
+            path.return_value.is_dir.return_value = False
+            path.return_value.read_text.return_value = ''
+            run.side_effect = ['{"blockdevices":[{"type":"disk","path":"/dev/nvme0n1"}]}', 'ext4\n']
+            with self.assertRaisesRegex(ValueError, 'обнаружены данные'):
+                jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1')
+            self.assertEqual([call.args[0] for call in run.call_args_list], ['lsblk', 'wipefs'])
 
     def test_live_root_refused(self):
         with patch.object(jobs, 'run_command') as command, self.assertRaises(ValueError):
@@ -73,7 +133,8 @@ class InstallerTests(unittest.TestCase):
         review = (ROOT / 'overlay/etc/calamares/branding/paworaos/review.qml').read_text()
         self.assertIn('Network.checkHasInternet()', review)
         self.assertIn('firmwareType', review)
-        self.assertIn('Session.disk', review)
+        self.assertIn('Session.disks[selected]', review)
+        self.assertIn('paworaSelectedDisk', review)
         self.assertIn('The disk is rechecked before any changes.', review)
         self.assertTrue((ROOT / 'overlay/usr/local/lib/pawora-disk-info.py').is_file())
         self.assertTrue((ROOT / 'boot-artwork/root/usr/share/plymouth/themes/paworaos/paworaos.script').is_file())

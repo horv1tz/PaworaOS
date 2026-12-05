@@ -4,58 +4,111 @@ import QtQuick.Layouts
 import io.calamares.core 1.0
 import "SessionInfo.js" as Session
 
-ScrollView {
+InstallerPage {
     id: page
-    contentWidth: availableWidth
     property string desktop
     property string helper
     property string packages
     property string firmware
-    function ui(ru, en) { return Qt.locale().name.toLowerCase().startsWith("ru") ? ru : en }
+    property string disk
+
     function onActivate() {
         desktop = Global.value("paworaInstallKde") ? "KDE Plasma" : "GNOME"
+        const selected = Global.value("paworaSelectedDisk")
+        disk = Session.disks[selected] || selected || page.ui("Диск не выбран", "No disk selected")
         helper = Global.value("paworaHelper") || "none"
         packages = (Global.value("paworaPackages") || "").trim()
         firmware = Global.value("firmwareType") === "efi" ? "UEFI / GPT" : "BIOS / MBR"
         if (packages) Network.checkHasInternet()
     }
     function onLeave() {}
+
+    component SummaryCard: Frame {
+        id: card
+        required property string heading
+        required property string details
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: 230
+        padding: 14
+        background: Rectangle { radius: 12; color: page.surface; border.color: page.outline }
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 6
+            Label {
+                Layout.fillWidth: true
+                text: card.heading
+                textFormat: Text.PlainText
+                color: page.muted
+                font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Label {
+                Layout.fillWidth: true
+                text: card.details
+                textFormat: Text.PlainText
+                color: page.ink
+                font.pixelSize: 16
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+
     ColumnLayout {
         width: page.availableWidth
-        spacing: 12
-        Label { text: page.ui("План установки", "Installation plan"); font.pointSize: 20; font.bold: true }
-        Label { text: page.ui("Диск и загрузка", "Disk and boot mode"); font.bold: true }
+        spacing: 10
         Label {
             Layout.fillWidth: true
-            textFormat: Text.PlainText
-            text: Session.disk + "\n" + page.firmware + "\n" + page.ui("Диск будет повторно проверен до изменений.", "The disk is rechecked before any changes.")
+            text: page.ui("План установки", "Installation plan")
+            font.pixelSize: 26
+            font.bold: true
+            color: page.ink
             wrapMode: Text.Wrap
         }
-        Label { text: page.ui("Уже есть на ISO", "Already on the ISO"); font.bold: true }
         Label {
             Layout.fillWidth: true
+            text: page.ui("Проверьте диск и состав системы. На следующем экране будет точный список операций разметки.",
+                          "Check the disk and software below. The next screen lists the exact partition operations.")
+            color: page.muted
             wrapMode: Text.Wrap
-            text: "PaworaOS · " + page.desktop + (page.helper === "none" ? " · " + page.ui("без помощника AUR", "no AUR helper") : " · " + page.helper)
         }
-        Label { text: page.ui("Будет скачано", "Downloaded from repositories"); font.bold: true }
-        Label {
+        GridLayout {
             Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            textFormat: Text.PlainText
-            text: page.packages || page.ui("Ничего. Интернет не нужен.", "Nothing. No internet needed.")
+            columns: page.availableWidth < 430 ? 1 : 2
+            rowSpacing: 10
+            columnSpacing: 10
+            SummaryCard {
+                heading: page.ui("Целевой диск", "Target disk")
+                details: page.disk + "\n" + page.firmware
+            }
+            SummaryCard {
+                heading: page.ui("Установка с ISO", "Installed from ISO")
+                details: page.desktop + "\n" + (page.helper === "none" ? page.ui("Без помощника AUR", "No AUR helper") : page.helper)
+            }
+        }
+        SummaryCard {
+            heading: page.ui("Загрузка из сети", "Repository downloads")
+            details: page.packages || page.ui("Ничего. Интернет не нужен.", "Nothing. No internet needed.")
+        }
+        Frame {
+            Layout.fillWidth: true
+            padding: 14
+            visible: page.packages.length > 0 && !Network.hasInternet
+            background: Rectangle { radius: 12; color: page.warningSurface }
+            Label {
+                anchors.fill: parent
+                text: page.ui("Подключение не подтверждено. Подключитесь к интернету или вернитесь и уберите дополнительные пакеты.",
+                              "No connection confirmed. Connect to the internet or go back and deselect the optional packages.")
+                color: page.warning
+                wrapMode: Text.Wrap
+            }
         }
         Label {
             Layout.fillWidth: true
-            visible: page.packages.length > 0
+            color: page.muted
             wrapMode: Text.Wrap
-            text: Network.hasInternet
-                ? page.ui("Будут скачаны отмеченные пакеты и их зависимости.", "Selected packages and dependencies will be downloaded.")
-                : page.ui("Интернет недоступен. Подключитесь к сети или вернитесь и снимите дополнения.", "Internet is unavailable. Connect or go back and deselect online packages.")
-        }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: page.ui("Диск пока не изменён. Перед установкой проверьте операции разметки.", "No disk changes have been made. Review the partition operations before installation.")
+            text: page.ui("Диск ещё не изменён. Перед записью установщик снова проверит цель разметки.",
+                          "The disk is rechecked before any changes.")
         }
     }
 }

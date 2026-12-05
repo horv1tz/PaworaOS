@@ -2,9 +2,11 @@
 
 [← PaworaOS](../README.md) · **English** · [Русский](TESTING.ru.md)
 
+For download links and setup on a PC or in a VM, see the [installation guide](INSTALL.md).
+
 ## Inspect the artifacts
 
-From the repository root on Linux, put one extracted ISO and its `.iso.sha256` per edition in `out/`. Run the matching command for each edition you have (`xorriso` and `unsquashfs` are required):
+From the repository root on Linux, put one extracted ISO and its `.iso.sha256` per edition in `out/`. Run the matching command for each edition you have. It requires `xorriso`, `unsquashfs`, and `lsinitcpio` (the Arch packages are `libisoburn`, `squashfs-tools`, and `mkinitcpio`):
 
 ```bash
 bash tests/check-iso.sh gnome out
@@ -15,7 +17,25 @@ The script checks the checksum, BIOS and EFI boot entries, the live desktop and 
 
 ## Automated smoke test
 
-The ISO workflow exercises two offline paths on QEMU/KVM: **BIOS: GNOME → KDE Plasma** and **UEFI: KDE Plasma → GNOME**. Each uses a fresh virtual disk and no network adapter. After Calamares finishes, QEMU starts again without the ISO. The `vm-*` artifacts contain screenshots, including the last screen if automation fails. The other combinations still need the manual matrix below.
+The ISO workflow runs eight offline paths on QEMU/KVM: it tests both target desktops for each firmware mode (**BIOS** or **UEFI**) and live edition (**GNOME** or **KDE**). BIOS boots from a virtual CD; UEFI boots from virtual USB storage. Each test uses a blank target disk and no networking. UEFI tests also check the SHA-256 of a second, partitioned disk. QEMU then starts again with only the target disk. The `vm-*` artifacts contain screenshots, including the last screen if automation fails.
+
+For a local run on Linux with QEMU, OVMF, Tesseract (EN/RU), Pillow, and KVM access:
+
+```bash
+python tests/vm-install.py kde out/paworaos-kde-*-x86_64.iso evidence --firmware uefi --target gnome
+```
+
+If KVM is unavailable (for example in WSL), add `--accel tcg` to use slower software emulation. Run the test in Linux or WSL, not with native Windows Python. Use a short path on the Linux filesystem for the test disks and socket, such as `TMPDIR=/tmp`.
+
+To check the QEMU harness without a PaworaOS ISO, run `PAWORA_VM_INTEGRATION=1 python -m unittest discover -s tests -p test_vm_install.py`. It uses fixture media and does not check whether the OS boots. For Windows, see the [WSL guide](LOCAL-VM.md).
+
+To check the custom QML pages without an ISO, install `PySide6-Essentials==6.8.3` and `pillow` in a Python environment, then run:
+
+```bash
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software python tests/check-installer-ui.py --screenshots evidence/ui
+```
+
+The UI test covers wide and narrow windows, English and Russian, and light and dark palettes with fixture data. It does not replace testing a real installation.
 
 ## Boot and install offline
 
@@ -47,6 +67,11 @@ Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, an
 
 - **Offline helpers:** on fresh disks choose `paru`, then `yay`. Use `pacman -Q` to confirm that only the selected helper is installed.
 - **Online apps:** with networking enabled, select VLC and enter `keepassxc` by name. Check `pacman -Q vlc keepassxc` after reboot.
+- **Multiple disks:** attach a partitioned and a blank virtual disk to a test VM. Select the blank disk and complete the install. Compare the other disk image's checksum before and after. Repeat with a fresh blank disk but select the partitioned one: the installer should refuse before writing. Check both BIOS and UEFI.
 - **Refusal before writing:** try an unknown package, `--config` as a package name, extras without a connection, and a pre-partitioned virtual disk. Repeat for both ISOs. Compare the partition table against the pre-test snapshot; do not use a real Windows disk.
 
-For a useful bug report, include the edition, workflow run or commit, target desktop, network state, VM firmware and the first failing step. Distinguish an ISO inspection failure from an installer or first-boot failure.
+## Additional checks on a PC
+
+Use a test PC with one blank disk and a bootable USB prepared as described in the [installation guide](INSTALL.md). Check the live session, graphics, audio, and networking. Before installing, verify that the Calamares summary shows the model and size of the intended disk, not the USB drive. Install offline, remove the USB drive, and check that the PC boots from disk and signs in to the selected desktop. Test refusals for partitioned disks in a VM, not on drives with real data.
+
+In a bug report, include the edition, workflow run or commit, target desktop, network state, firmware mode, and first failing step. Include the PC model and how you wrote the USB image, or the hypervisor if you used a VM. Distinguish an ISO inspection failure from an installer or first-boot failure. Include the exact error message or a screenshot.

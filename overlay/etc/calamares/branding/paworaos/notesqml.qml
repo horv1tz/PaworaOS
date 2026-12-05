@@ -4,12 +4,11 @@ import QtQuick.Layouts
 import io.calamares.core 1.0
 import "LiveDefaults.js" as Defaults
 
-ScrollView {
+InstallerPage {
     id: page
-    contentWidth: availableWidth
     property string chosen: Defaults.liveDesktop
-    function ui(ru, en) { return Qt.locale().name.toLowerCase().startsWith("ru") ? ru : en }
     ButtonGroup { id: desktops }
+
     function onActivate() {}
     function onLeave() {
         // unpackfs conditions are boolean GlobalStorage values, not desktop names.
@@ -20,65 +19,190 @@ ScrollView {
             if (apps.itemAt(i).checked) names.push(apps.model[i][1])
         Global.insert("paworaPackages", names.concat(extra.text.trim()).join(" "))
         Global.insert("paworaHelper", ["none", "paru", "yay"][helper.currentIndex])
+        Global.insert("paworaLocale", russian ? "ru" : "en")
     }
+
     ColumnLayout {
         width: page.availableWidth
-        spacing: 8
-        Rectangle {
+        spacing: 10
+
+        Label {
             Layout.fillWidth: true
-            implicitHeight: heading.implicitHeight + 24
-            radius: 10
-            color: "#252138"
-            Column {
-                id: heading
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 16 }
-                spacing: 4
-                Label { text: "PAWORAOS   /   ROLLING"; color: "#dfcfff"; font.bold: true }
-                Label { width: parent.width; text: page.ui("Настройте свою систему", "Choose your PaworaOS setup"); color: "white"; font.pointSize: 18; wrapMode: Text.Wrap }
-            }
+            text: page.ui("Рабочий стол", "Choose a desktop")
+            font.pixelSize: 26
+            font.bold: true
+            color: page.ink
+            wrapMode: Text.Wrap
         }
-        Label { text: page.ui("01   Рабочий стол", "01   Desktop"); font.bold: true; font.pointSize: 14 }
+        Label {
+            Layout.fillWidth: true
+            text: page.ui("Оба окружения можно установить без интернета. Ваш выбор не изменит текущую Live-сессию.",
+                          "Both desktops can be installed offline. Your choice won't change this live session.")
+            color: page.muted
+            wrapMode: Text.Wrap
+        }
+
         GridLayout {
             Layout.fillWidth: true
-            columns: page.availableWidth < 470 ? 1 : 2
+            columns: page.availableWidth < 430 ? 1 : 2
+            rowSpacing: 10
+            columnSpacing: 10
             Repeater {
                 model: ["gnome", "kde"]
                 delegate: Button {
                     id: card
                     required property string modelData
                     readonly property string title: modelData === "gnome" ? "GNOME" : "KDE Plasma"
+                    objectName: "desktop-" + modelData
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 200
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: 230
+                    padding: 10
+                    hoverEnabled: true
                     checkable: true
                     ButtonGroup.group: desktops
                     checked: page.chosen === modelData
                     onClicked: page.chosen = modelData
-                    Accessible.name: title + (checked ? page.ui(", будет установлено", ", selected for installation") : "")
+                    onActiveFocusChanged: page.reveal(card)
+                    Accessible.name: title
+                    background: Rectangle {
+                        radius: 12
+                        color: card.checked || card.hovered ? page.accentedSurface : page.surface
+                        border.color: card.checked || card.activeFocus ? page.accent : page.outline
+                        border.width: card.checked || card.activeFocus ? 2 : 1
+                    }
                     contentItem: ColumnLayout {
-                        Image { Layout.fillWidth: true; Layout.preferredHeight: 82; source: card.modelData + ".jpg"; fillMode: Image.PreserveAspectFit }
-                        Label { text: card.title; font.bold: true }
-                        Label { text: card.checked ? page.ui("✓ Будет установлено", "✓ Selected for installation") : page.ui("Выбрать", "Choose desktop") }
-                        Label { text: card.modelData === Defaults.liveDesktop ? page.ui("Сейчас в Live", "Currently running") : page.ui("Доступно с ISO", "Included on this ISO") }
+                        spacing: 6
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: page.availableWidth < 430 ? 96 : 118
+                            radius: 6
+                            color: page.canvas
+                            Image {
+                                anchors.fill: parent
+                                anchors.margins: 3
+                                source: card.modelData + ".jpg"
+                                fillMode: Image.PreserveAspectFit
+                            }
+                        }
+                        RowLayout {
+                            spacing: 8
+                            Label {
+                                Layout.fillWidth: true
+                                text: card.title
+                                color: page.ink
+                                font.pixelSize: 18
+                                font.bold: true
+                                wrapMode: Text.Wrap
+                            }
+                            Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                radius: 9
+                                border.width: 2
+                                border.color: card.checked ? page.accent : page.outline
+                                color: "transparent"
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 8; height: 8; radius: 4
+                                    color: page.accent
+                                    visible: card.checked
+                                }
+                            }
+                        }
+                        Label {
+                            Layout.fillWidth: true
+                            text: card.modelData === Defaults.liveDesktop
+                                ? page.ui("Текущая Live-сессия", "Current live session")
+                                : page.ui("Другое окружение", "Alternative desktop")
+                            color: page.muted
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
             }
         }
-        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.ui("На диск будет установлен только выбранный стол. Оба доступны без сети; Live-сессия не изменится.", "Only the selected desktop is installed. Both are on the ISO; the live session does not change.") }
-        Label { text: page.ui("02   Программы из сети", "02   Online software"); font.bold: true; font.pointSize: 14 }
-        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.ui("32-битные библиотеки уже входят в систему. Для дополнительных пакетов нужен интернет.", "32-bit libraries are included. Optional repository packages need an internet connection.") }
-        GridLayout {
-            columns: page.availableWidth < 360 ? 1 : 2
-            Repeater {
-                id: apps
-                model: [["Steam", "steam"], ["VLC", "vlc"], ["LibreOffice", "libreoffice-fresh"], ["Krita", "krita"], ["OBS Studio", "obs-studio"], ["Thunderbird", "thunderbird"]]
-                delegate: CheckBox { required property var modelData; text: modelData[0] }
+
+        Frame {
+            Layout.fillWidth: true
+            padding: 14
+            background: Rectangle { radius: 12; color: page.surface; border.color: page.outline }
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                Label {
+                    Layout.fillWidth: true
+                    text: page.ui("Дополнительные программы", "Optional software")
+                    font.pixelSize: 18
+                    font.bold: true
+                    color: page.ink
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.ui("Для этих пакетов нужен интернет. Браузер и основные библиотеки уже входят в образ.",
+                                  "These packages need a connection. A browser and core libraries are already on the ISO.")
+                    color: page.muted
+                    wrapMode: Text.Wrap
+                }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: page.availableWidth < 350 ? 1 : 2
+                    columnSpacing: 12
+                    Repeater {
+                        id: apps
+                        model: [["Steam", "steam"], ["VLC", "vlc"], ["LibreOffice", "libreoffice-fresh"],
+                                ["Krita", "krita"], ["OBS Studio", "obs-studio"], ["Thunderbird", "thunderbird"]]
+                        delegate: CheckBox {
+                            id: app
+                            required property var modelData
+                            Layout.fillWidth: true
+                            text: modelData[0]
+                            onActiveFocusChanged: page.reveal(app)
+                        }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.ui("Другие пакеты (имена через пробел)", "Other packages (names separated by spaces)")
+                    color: page.ink
+                    wrapMode: Text.Wrap
+                }
+                TextField {
+                    id: extra
+                    objectName: "extra-packages"
+                    Layout.fillWidth: true
+                    Accessible.name: page.ui("Имена дополнительных пакетов", "Additional package names")
+                    placeholderText: "keepassxc inkscape"
+                    maximumLength: 8192
+                    selectByMouse: true
+                    onActiveFocusChanged: page.reveal(extra)
+                }
             }
         }
-        Label { text: page.ui("Другие пакеты (точные имена через пробел)", "Other packages (exact names, separated by spaces)") }
-        TextField { id: extra; Layout.fillWidth: true; placeholderText: "keepassxc inkscape lib32-mesa"; maximumLength: 8192; selectByMouse: true }
-        Label { text: page.ui("03   Помощник AUR", "03   AUR helper"); font.bold: true; font.pointSize: 14 }
-        ComboBox { id: helper; model: [page.ui("Без помощника", "None (default)"), "paru", "yay"] }
-        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.ui("Помощник устанавливается с ISO. AUR — пользовательские рецепты: проверяйте PKGBUILD и запускайте помощник под обычным пользователем.", "The helper is included on the ISO. AUR recipes are user-maintained: inspect PKGBUILDs and run the helper as your regular user.") }
-        Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: page.ui("Тестовая версия: только ВМ (BIOS или UEFI) и один пустой диск. Windows и размеченные диски не поддерживаются.", "Preview build: virtual machines only (BIOS or UEFI), with one empty disk. Windows and partitioned disks are not supported.") }
+
+        Frame {
+            Layout.fillWidth: true
+            padding: 14
+            background: Rectangle { radius: 12; color: page.surface; border.color: page.outline }
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 6
+                Label { text: page.ui("Помощник AUR", "AUR helper"); font.pixelSize: 18; font.bold: true; color: page.ink }
+                ComboBox {
+                    id: helper
+                    Accessible.name: page.ui("Помощник AUR", "AUR helper")
+                    model: [page.ui("Без помощника", "None (default)"), "paru", "yay"]
+                    onActiveFocusChanged: page.reveal(helper)
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: page.ui("Помощник устанавливается с ISO. Перед сборкой пакетов AUR проверяйте PKGBUILD и не запускайте помощник от root.",
+                                  "The helper is on the ISO. Check PKGBUILDs before building AUR packages and don't run the helper as root.")
+                    color: page.muted
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
     }
 }

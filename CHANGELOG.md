@@ -1,0 +1,12 @@
+# PaworaOS changelog
+
+## Unreleased
+
+- Restyled the Calamares sidebar, navigation, welcome screen, desktop selection, installation plan, and slideshow. The custom pages adapt to light and dark palettes and small windows.
+- Added separate target disk selection for clean installation with other drives connected. The preflight rejects a partitioning plan that targets a different disk or a target that already has partitions.
+- Expanded the CI matrix to both firmware modes and all live-to-installed desktop paths. UEFI tests use virtual USB storage and check a second disk for modifications. Local tests can use QEMU software emulation when KVM is unavailable.
+- Added first-party Arch package recipes for release identity, branding, GNOME settings, and KDE settings, and wired them into clean target builds.
+- Added a Windows dual-boot planning prototype with synthetic fixtures. It does not probe disks or enable dual boot in the installer.
+- Added release checksum signing and verification tools and release and file-recovery documentation. Verification pins the full release-key fingerprint and rejects key bundles containing additional keys.
+
+These changes are in development. A signed stable release, Secure Boot, ARM64 images, and Windows dual boot on the same disk are not available yet.

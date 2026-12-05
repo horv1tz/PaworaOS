@@ -8,16 +8,26 @@ import subprocess
 import tempfile
 
 DATA = Path('/usr/share/paworaos')
+BOOT_MOUNT = '/run/archiso/bootmnt'
+ISO_LABELS = {'PAWORA_GNOME', 'PAWORA_KDE'}
 NAME = re.compile(r'[a-z0-9@_+][a-z0-9@._+-]*', re.ASCII)
+
+
+class InstallerError(ValueError):
+    def __init__(self, ru, en):
+        super().__init__(ru)
+        self.en = en
 
 
 def selection(text, helper):
     if not isinstance(text, str) or len(text) > 16384 or helper not in ('none', 'paru', 'yay'):
-        raise ValueError('Не удалось прочитать выбор со страницы «Окружение и программы».')
+        raise InstallerError('Не удалось прочитать выбор со страницы «Окружение и программы».',
+                             'Could not read the selections from Desktop and software.')
     packages = list(dict.fromkeys(text.split()))
     for name in packages:
         if not NAME.fullmatch(name) or name in ('paru', 'yay'):
-            raise ValueError(f'Некорректное имя «{name}». Для paru/yay используйте отдельное меню.')
+            raise InstallerError(f'Некорректное имя «{name}». Для paru/yay используйте отдельное меню.',
+                                 f'Invalid package name “{name}”. Choose paru or yay from the AUR helper menu.')
     return packages, helper
 
 
@@ -30,37 +40,88 @@ def run_command(*args):
     return proc.stdout
 
 
-def blank_disk(devices):
-    disks = [d for d in devices if d['type'] == 'disk']
-    if (len(disks) != 1 or disks[0].get('children') or disks[0].get('fstype')
-            or disks[0].get('pttype') or disks[0].get('ro') or any(disks[0].get('mountpoints') or [])):
-        raise ValueError('Нужен один пустой виртуальный диск. Размеченные диски, в том числе Windows, не поддерживаются.')
-    return disks[0]['path']
+def block_devices():
+    return json.loads(run_command('lsblk', '--json', '--tree', '--output',
+                                  'PATH,TYPE,MODEL,SIZE,FSTYPE,LABEL,UUID,PTTYPE,RO,MOUNTPOINTS',
+                                  '--bytes'))['blockdevices']
+
+
+def boot_media(devices, cmdline):
+    # Calamares excludes ISO9660 devices from its writable-disk list. Match
+    # only our live ISO, not every USB drive or disk carrying an ISO signature.
+    candidates = [(disk, node) for disk in devices if disk['type'] in ('disk', 'rom')
+                  for node in [disk, *(disk.get('children') or [])]
+                  if node.get('fstype') == 'iso9660' and node.get('label') in ISO_LABELS]
+    mounted = {disk['path'] for disk, node in candidates
+               if BOOT_MOUNT in (node.get('mountpoints') or [])}
+    if mounted:
+        return mounted
+
+    # Archiso may unmount bootmnt after copying the live filesystem to RAM.
+    args = dict(arg.split('=', 1) for arg in cmdline.split() if '=' in arg)
+    uuid = args.get('archisosearchuuid')
+    key, value = ('uuid', uuid) if uuid else ('label', args.get('archisolabel', ''))
+    return {disk['path'] for disk, node in candidates
+            if value and (node.get(key) or '').casefold() == value.casefold()}
+
+
+def blank_disk(devices, path, cmdline=''):
+    media = boot_media(devices, cmdline)
+    if path in media:
+        raise InstallerError('Установочный носитель нельзя выбрать целевым диском.',
+                             'The installation media cannot be used as the target disk.')
+    disks = [disk for disk in devices if disk['type'] == 'disk' and disk['path'] == path]
+    if len(disks) != 1:
+        raise InstallerError('Выбранный диск не найден. Проверьте подключения и перезапустите установщик.',
+                             'The selected disk was not found. Check the connections and restart the installer.')
+    disk = disks[0]
+    if (disk.get('children') or disk.get('fstype') or disk.get('pttype')
+            or disk.get('ro') or any(disk.get('mountpoints') or [])):
+        raise InstallerError('Выберите пустой диск, доступный для записи. '
+                             'Установка поверх разделов на выбранном диске не поддерживается.',
+                             'Select a blank, writable disk. Installation onto an already partitioned disk is not supported.')
+    return disk
+
+
+def partition_target(erase, selected, planned, boot_disk, uefi):
+    if erase is not True or not selected or planned != selected:
+        raise InstallerError('Нужна автоматическая установка на один выбранный пустой диск. '
+                             'План разметки не соответствует выбору или недоступен.',
+                             'Choose automatic installation on a single blank target disk. '
+                             'The partitioning plan is missing or does not match your selection.')
+    if not uefi and boot_disk != selected:
+        raise InstallerError('Диск установки загрузчика BIOS должен совпадать с выбранным диском.',
+                             'Install the BIOS bootloader on the selected target disk.')
+    return selected
 
 
 def selected_payload(gnome, kde):
     # Calamares treats non-boolean unpackfs conditions as true. Fail closed
     # before partitioning rather than unpacking zero or two roots.
     if type(gnome) is not bool or type(kde) is not bool or gnome == kde:
-        raise ValueError('Выберите один рабочий стол: GNOME или KDE Plasma.')
+        raise InstallerError('Выберите один рабочий стол: GNOME или KDE Plasma.',
+                             'Choose exactly one desktop: GNOME or KDE Plasma.')
     # unpackfs also requires every declared (even unselected) source to exist.
     for desktop in ('gnome', 'kde'):
         if not (DATA / f'target-{desktop}.sfs').is_file():
-            raise ValueError(f'На ISO отсутствует образ {desktop}. Проверьте ISO и его SHA-256.')
+            raise InstallerError(f'На ISO отсутствует образ {desktop}. Проверьте ISO и его SHA-256.',
+                                 f'The {desktop} image is missing. Verify the ISO and its SHA-256 checksum.')
     return DATA / ('target-gnome.sfs' if gnome else 'target-kde.sfs')
 
 
-def check(packages, helper, payload):
-    run_command('systemd-detect-virt', '--vm', '--quiet')
+def check(packages, helper, payload, erase, selected, planned, boot_disk):
     # BIOS has no EFI variables; a broken UEFI environment is not BIOS.
     efi = Path('/sys/firmware/efi')
-    if efi.is_dir() and not (efi / 'efivars').is_mount():
-        raise ValueError('В UEFI-ВМ недоступны переменные EFI. Проверьте настройки прошивки ВМ.')
-    devices = json.loads(run_command('lsblk', '--json', '--output',
-                                     'PATH,TYPE,FSTYPE,PTTYPE,RO,MOUNTPOINTS'))['blockdevices']
-    disk = blank_disk(devices)
+    uefi = efi.is_dir()
+    if uefi and not (efi / 'efivars').is_mount():
+        raise InstallerError('Недоступны переменные EFI. Проверьте настройки прошивки и режим загрузки.',
+                             'EFI variables are unavailable. Check your firmware settings and boot mode.')
+    target = partition_target(erase, selected, planned, boot_disk, uefi)
+    cmdline = Path('/proc/cmdline').read_text(encoding='utf-8')
+    disk = blank_disk(block_devices(), target, cmdline)['path']
     if run_command('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', disk).strip():
-        raise ValueError('На диске обнаружены данные. Установка остановлена.')
+        raise InstallerError('На диске обнаружены данные. Установка остановлена.',
+                             'The target disk contains a data signature. Installation was stopped.')
     run_command('unsquashfs', '-s', str(payload))
     if helper != 'none':
         artifact = DATA / 'helpers' / (helper + '.pkg.tar.zst')
@@ -73,16 +134,19 @@ def check(packages, helper, payload):
             catalog = set(run_command('pacman', '--dbpath', db, '-Slq').splitlines())
             missing = set(packages) - catalog
             if missing:
-                raise ValueError('Пакеты не найдены: ' + ', '.join(sorted(missing)))
+                names = ', '.join(sorted(missing))
+                raise InstallerError('Пакеты не найдены: ' + names, 'Packages not found: ' + names)
             run_command('pacman', '--dbpath', db, '-Sp', '--noconfirm', '--', *packages)
 
 
 def install(target, packages, helper):
     if not target:
-        raise ValueError('Calamares не указал корень установленной ОС.')
+        raise InstallerError('Calamares не указал корень установленной ОС.',
+                             'Calamares did not provide the installed system root.')
     root = Path(target).resolve(strict=True)
     if root.parent == root or not os.path.ismount(root) or 'ID=paworaos' not in (root / 'etc/os-release').read_text().splitlines():
-        raise ValueError('Корень назначения не является отдельной системой PaworaOS.')
+        raise InstallerError('Корень назначения не является отдельной системой PaworaOS.',
+                             'The target root is not a separate PaworaOS installation.')
     def inside(*args):
         return run_command('chroot', str(root), *args)
     # The offline image intentionally contains no machine-specific GPG secrets.
@@ -108,17 +172,21 @@ def install(target, packages, helper):
 
 def run():
     import libcalamares
+    gs = libcalamares.globalstorage
+    russian = gs.value('paworaLocale') == 'ru'
     try:
-        gs = libcalamares.globalstorage
         packages, helper = selection(gs.value('paworaPackages'), gs.value('paworaHelper'))
         phase = libcalamares.job.configuration['phase']
         if phase == 'check':
             payload = selected_payload(gs.value('paworaInstallGnome'), gs.value('paworaInstallKde'))
-            check(packages, helper, payload)
+            check(packages, helper, payload, gs.value('paworaPlanErase'), gs.value('paworaSelectedDisk'),
+                  gs.value('paworaPlanDisk'), gs.value('paworaPlanBootDisk'))
         elif phase == 'install':
             install(gs.value('rootMountPoint'), packages, helper)
         else:
-            raise ValueError('Неизвестный этап установки.')
+            raise InstallerError('Неизвестный этап установки.', 'Unknown installation phase.')
     except (OSError, ValueError, RuntimeError, KeyError) as err:
-        return 'Установка PaworaOS остановлена', str(err)
+        title = 'Установка PaworaOS остановлена' if russian else 'PaworaOS installation stopped'
+        detail = err.en if not russian and isinstance(err, InstallerError) else str(err)
+        return title, detail
     return None
