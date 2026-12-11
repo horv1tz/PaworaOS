@@ -28,7 +28,7 @@ local_repo=$(realpath -m -- "${PAWORA_REPO:-$repo/build/installer-repo}")
 printf '\n[paworaos]\nSigLevel = Required DatabaseRequired\nServer = file://%s\n' "$local_repo" >> "$out/pacman.conf"
 cp "$root/etc/pacman.conf" "$root/usr/share/paworaos/pacman.conf"
 branding=$root/etc/calamares/branding/paworaos
-python3 "$repo/scripts/install-artwork.py" "$root" "$edition"
+python3 "$repo/scripts/install-artwork.py" "$root" "$edition" --live-profile "$out"
 python3 "$repo/scripts/generate-desktop-previews.py" "$branding"
 cp "$root/usr/share/icons/hicolor/256x256/apps/paworaos.png" "$branding/"
 printf 'var liveDesktop = "%s";\n' "$edition" > "$branding/LiveDefaults.js"
@@ -42,11 +42,18 @@ for dir in efiboot syslinux grub; do
     find "$out/$dir" -type f \( -name '*.conf' -o -name '*.cfg' \) -exec sed -i \
         -e "s/Arch Linux install medium/PaworaOS ${edition^^} Live/g" \
         -e 's/^MENU TITLE Arch Linux$/MENU TITLE PaworaOS/' \
-        -e '/^MENU BACKGROUND splash.png$/d' \
         -e '/accessibility=/! s/archisobasedir=/quiet splash archisobasedir=/' \
         -e 's/It allows you to install Arch Linux or perform system maintenance./Try the PaworaOS desktop without installing./' \
         -e 's/It allows you to install Arch Linux or perform system maintenance with speech feedback./Try the PaworaOS desktop with speech feedback./' {} +
 done
+# Use the real PaworaOS theme in Live GRUB and the generated VESA background
+# in Syslinux. systemd-boot intentionally keeps its native text interface.
+if [[ -f $out/grub/grub.cfg ]]; then
+    printf '\nset theme=/boot/grub/themes/paworaos/theme.txt\nexport theme\n' >> "$out/grub/grub.cfg"
+fi
+if [[ -f $out/syslinux/syslinux.cfg ]] && ! grep -Fxq 'MENU BACKGROUND splash.png' "$out/syslinux/syslinux.cfg"; then
+    printf '\nMENU BACKGROUND splash.png\n' >> "$out/syslinux/syslinux.cfg"
+fi
 # No upstream guided installer in the preview.
 awk 'NF && $0 !~ /^#/ && $1 != "archinstall"' "$base/packages.x86_64" \
     "$repo/profiles/common.packages" "$repo/profiles/live.packages" "$repo/profiles/$edition.packages" | sort -u > "$out/packages.x86_64"

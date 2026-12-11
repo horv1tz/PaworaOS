@@ -42,6 +42,39 @@ class ArtworkTests(unittest.TestCase):
             self.assertIn('file = "logo.png"', theme)
             self.assertIn('selected_item_pixmap_style = "selected_*.png"', theme)
 
+    def test_live_profile_and_login_assets(self):
+        with tempfile.TemporaryDirectory(prefix='pawora-live-artwork-') as temporary:
+            base = Path(temporary)
+            target = base / 'root'
+            profile = base / 'profile'
+            target.mkdir()
+            (profile / 'grub').mkdir(parents=True)
+            (profile / 'syslinux').mkdir()
+            subprocess.run([
+                sys.executable, str(ROOT / 'scripts/install-artwork.py'), str(target),
+                'gnome', '--live-profile', str(profile),
+            ], check=True)
+
+            live_grub = profile / 'grub/themes/paworaos'
+            self.assertTrue((live_grub / 'theme.txt').is_file())
+            self.assertTrue((live_grub / 'logo.png').is_file())
+            with Image.open(profile / 'syslinux/splash.png') as background:
+                self.assertEqual(background.size, (640, 480))
+            gnome = (target / 'usr/share/glib-2.0/schemas/99_paworaos.gschema.override').read_text()
+            self.assertIn('[org.gnome.login-screen]', gnome)
+            self.assertIn("logo='/usr/share/icons/hicolor/256x256/apps/paworaos.png'", gnome)
+
+            kde_root = base / 'kde-root'
+            kde_root.mkdir()
+            subprocess.run([
+                sys.executable, str(ROOT / 'scripts/install-artwork.py'), str(kde_root),
+                'kde', '--component', 'settings',
+            ], check=True)
+            sddm = (kde_root / 'usr/share/sddm/themes/breeze/theme.conf.user').read_text()
+            self.assertIn('background=/usr/share/wallpapers/PaworaOS-01-Orbit/', sddm)
+            selector = (kde_root / 'etc/sddm.conf.d/10-paworaos-theme.conf').read_text()
+            self.assertEqual(selector, '[Theme]\nCurrent=breeze\n')
+
     def test_gnome_live_uses_stock_shell(self):
         override = ROOT / 'live-files/gnome/usr/share/glib-2.0/schemas/99_paworaos_live.gschema.override'
         contents = override.read_text(encoding='utf-8')

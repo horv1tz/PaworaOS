@@ -3,7 +3,7 @@
 pkgbase=pawora-desktop
 pkgname=(pawora-release pawora-branding pawora-settings-gnome pawora-settings-kde)
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 arch=(any)
 # No project-wide license is declared. Wallpaper licenses are listed separately.
 license=(LicenseRef-PaworaOS-Not-Declared)
@@ -29,13 +29,13 @@ package_pawora-branding() {
 
 package_pawora-settings-gnome() {
     pkgdesc='PaworaOS wallpaper defaults for GNOME'
-    depends=(gsettings-desktop-schemas pawora-branding)
+    depends=(gsettings-desktop-schemas gdm pawora-branding)
     python3 -B "$srcdir/scripts/install-artwork.py" "$pkgdir" gnome --component settings
 }
 
 package_pawora-settings-kde() {
     pkgdesc='PaworaOS look and feel for KDE Plasma'
-    depends=(pawora-branding plasma-workspace)
-    backup=(etc/xdg/kdeglobals)
+    depends=(pawora-branding plasma-workspace sddm)
+    backup=(etc/xdg/kdeglobals etc/sddm.conf.d/10-paworaos-theme.conf usr/share/sddm/themes/breeze/theme.conf.user)
     python3 -B "$srcdir/scripts/install-artwork.py" "$pkgdir" kde --component settings
 }

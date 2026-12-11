@@ -69,6 +69,15 @@ for desktop in gnome kde; do
     if grep -Eq "^squashfs-root/var/lib/pacman/local/pawora-settings-$other_settings-[0-9][^/]*/desc$" "$tmp/files.txt"; then
         echo "Unexpected $other_settings settings in $desktop target" >&2; exit 1;
     fi
+    if [[ $desktop == gnome ]]; then
+        unsquashfs -cat "$tmp/target.sfs" usr/share/glib-2.0/schemas/99_paworaos.gschema.override > "$tmp/login-settings"
+        grep -Fxq "logo='/usr/share/icons/hicolor/256x256/apps/paworaos.png'" "$tmp/login-settings"
+    else
+        unsquashfs -cat "$tmp/target.sfs" etc/sddm.conf.d/10-paworaos-theme.conf > "$tmp/login-settings"
+        grep -Fxq 'Current=breeze' "$tmp/login-settings"
+        unsquashfs -cat "$tmp/target.sfs" usr/share/sddm/themes/breeze/theme.conf.user > "$tmp/login-settings"
+        grep -Fq 'background=/usr/share/wallpapers/PaworaOS-01-Orbit/' "$tmp/login-settings"
+    fi
     unsquashfs -cat "$tmp/target.sfs" usr/share/paworaos/os-release > "$tmp/target-os-release"
     grep -Fxq 'ID=paworaos' "$tmp/target-os-release"
     unsquashfs -ll "$tmp/target.sfs" etc/os-release > "$tmp/target-os-release-link"

@@ -20,6 +20,14 @@ for flavor in gnome kde; do
     for asset in paworaos.script logo.png background.png progress-track.png progress-indicator.png; do
         [[ -s $root/usr/share/plymouth/themes/paworaos/$asset ]]
     done
+    if [[ -d $profile/grub ]]; then
+        [[ -s $profile/grub/themes/paworaos/theme.txt && -s $profile/grub/themes/paworaos/logo.png ]]
+        grep -Fxq 'set theme=/boot/grub/themes/paworaos/theme.txt' "$profile/grub/grub.cfg"
+    fi
+    if [[ -d $profile/syslinux ]]; then
+        [[ -s $profile/syslinux/splash.png ]]
+        grep -Rqx 'MENU BACKGROUND splash.png' "$profile/syslinux"
+    fi
     grep -REiq 'quiet splash archisobasedir=' "$profile/efiboot" "$profile/syslinux"
     grep -Fxq 'qmlFilename: review' "$root/etc/calamares/modules/pawora-review.conf"
     [[ -s $branding/review.qml && -s $branding/gnome.jpg && -s $branding/kde.jpg ]]
@@ -46,10 +54,13 @@ for flavor in gnome kde; do
     if [[ $flavor == kde ]]; then
         grep -Fxq 'LookAndFeelPackage=org.pawora.desktop' "$root/etc/xdg/kdeglobals"
         grep -Fxq 'Image=PaworaOS-01-Orbit' "$root/usr/share/plasma/look-and-feel/org.pawora.desktop/contents/defaults"
+        grep -Fxq 'Current=breeze' "$root/etc/sddm.conf.d/10-paworaos-theme.conf"
+        grep -Fq 'background=/usr/share/wallpapers/PaworaOS-01-Orbit/' "$root/usr/share/sddm/themes/breeze/theme.conf.user"
     else
         for key in picture-uri picture-uri-dark; do
             grep -Fxq "$key='file:///usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png'" "$root/usr/share/glib-2.0/schemas/99_paworaos.gschema.override"
         done
+        grep -Fxq "logo='/usr/share/icons/hicolor/256x256/apps/paworaos.png'" "$root/usr/share/glib-2.0/schemas/99_paworaos.gschema.override"
     fi
     grep -Fxq "var liveDesktop = \"$flavor\";" "$branding/LiveDefaults.js"
     for pkg in linux firefox networkmanager calamares lib32-mesa lib32-glibc; do grep -Fxq "$pkg" "$packages"; done
