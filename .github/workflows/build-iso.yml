@@ -110,7 +110,7 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends acl qemu-system-x86 qemu-utils ovmf python3-pil tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus
+          sudo apt-get install -y --no-install-recommends acl qemu-system-x86 qemu-utils ovmf python3-pil tesseract-ocr tesseract-ocr-eng
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - uses: actions/download-artifact@v4
         with:

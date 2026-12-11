@@ -19,7 +19,7 @@ The script checks the checksum, BIOS and EFI boot entries, the live desktop and 
 
 The ISO workflow runs eight offline paths on QEMU/KVM: it tests both target desktops for each firmware mode (**BIOS** or **UEFI**) and live edition (**GNOME** or **KDE**). BIOS boots from a virtual CD; UEFI boots from virtual USB storage. Each test uses a blank target disk and no networking. UEFI tests also check the SHA-256 of a second, partitioned disk. QEMU then starts again with only the target disk. The `vm-*` artifacts contain screenshots, including the last screen if automation fails.
 
-For a local run on Linux with QEMU, OVMF, Tesseract (EN/RU), Pillow, and KVM access:
+For a local run on Linux with QEMU, OVMF, Tesseract (English), Pillow, and KVM access:
 
 ```bash
 python tests/vm-install.py kde out/paworaos-kde-*-x86_64.iso evidence --firmware uefi --target gnome

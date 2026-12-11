@@ -4,7 +4,7 @@ Run the commands below **inside a WSL 2 Linux shell**, from the repository root.
 
 ## Check the test host without an ISO
 
-With Linux QEMU (`qemu-system-x86_64` and `qemu-img`), Ubuntu-style 4 MiB OVMF files in `/usr/share/OVMF`, Tesseract English/Russian data, and Python 3.11+ with Pillow already available:
+With Linux QEMU (`qemu-system-x86_64` and `qemu-img`), Ubuntu-style 4 MiB OVMF files in `/usr/share/OVMF`, Tesseract English data, and Python 3.11+ with Pillow already available:
 
 ```bash
 TMPDIR=/tmp PAWORA_VM_INTEGRATION=1 python3 -B tests/test_vm_install.py -v
