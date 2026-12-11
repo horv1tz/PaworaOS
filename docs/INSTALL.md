@@ -35,7 +35,7 @@ Changes made in the live session do not survive a reboot.
 
 ## 3. Install PaworaOS
 
-1. Open **Install PaworaOS** from the bottom panel or the applications menu. Choose a language and keyboard layout. On the **Desktop and software** page, select GNOME or KDE Plasma. The running live desktop will not change.
+1. Open **Install PaworaOS** from the applications menu; in GNOME, open **Activities** and start typing its name. Choose a language and keyboard layout. On the **Desktop and software** page, select GNOME or KDE Plasma. The running live desktop will not change.
 2. To install offline, leave the optional apps unchecked and the package-name field empty. Firefox, NetworkManager, audio support, and core 32-bit libraries are already included. You can also choose `paru` **or** `yay`: the helper itself is on the ISO, but the installer does not build AUR packages.
 3. On the partitioning page, select the intended blank disk and choose **Erase disk**. If prompted for a BIOS bootloader location, select the same disk. Create your user account. On the **Installation plan** page, check the disk, boot mode, desktop, and any packages to download. Review the final disk operations before confirming.
 4. After installation, shut down the PC or VM, remove the USB drive or detach the ISO, and boot from the target disk. Sign in with the account you created, not the live session's `live` account.

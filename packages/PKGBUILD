@@ -3,7 +3,7 @@
 pkgbase=pawora-desktop
 pkgname=(pawora-release pawora-branding pawora-settings-gnome pawora-settings-kde)
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 arch=(any)
 # No project-wide license is declared. Wallpaper licenses are listed separately.
 license=(LicenseRef-PaworaOS-Not-Declared)

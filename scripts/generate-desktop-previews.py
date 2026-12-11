@@ -21,13 +21,8 @@ def make(desktop, dest):
     draw.text((430,5),'Dec 02  12:00',font=font(13),fill='white')
     draw.ellipse((914,8,925,19),fill='#9bd6c0');draw.ellipse((934,8,945,19),outline='white',width=2)
     if desktop=='gnome':
-        draw.rounded_rectangle((350,60,610,74),radius=7,fill=(20,19,30,190))
-        draw.rounded_rectangle((333,454,627,521),radius=18,fill=(28,25,41,218),outline=(255,255,255,70),width=2)
-        icons=[(198,157,205),(112,181,231),(238,111,97),(190,147,224),(123,203,159)]
-        for i,col in enumerate(icons):
-            x=351+i*54;draw.rounded_rectangle((x,463,x+44,507),radius=12,fill=(*col,245));draw.ellipse((x+11,474,x+33,496),fill=(255,255,255,225));draw.ellipse((x+17,480,x+27,490),fill=(*col,255))
-        draw.rounded_rectangle((365,65,595,84),radius=9,fill=(20,19,30,200));draw.text((382,67),'Overview       PaworaOS Live',font=font(11),fill='white')
-        suffix='GNOME · top bar and favorites dock'
+        # Stock GNOME has a clean desktop; favorites live in the Activities overview.
+        suffix='GNOME · top bar and Activities overview'
     else:
         draw.rectangle((0,501,960,540),fill=(28,25,41,225))
         draw.rounded_rectangle((12,507,43,536),radius=8,fill='#dfcfff');draw.ellipse((21,515,34,528),fill='#503a70')

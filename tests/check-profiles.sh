@@ -17,15 +17,18 @@ for flavor in gnome kde; do
     [[ -s $root/etc/calamares/branding/paworaos/notesqml.qml && -f $root/usr/lib/calamares/modules/pawora/module.desc ]]
     branding=$root/etc/calamares/branding/paworaos
     grep -Fxq plymouth "$packages"
-    [[ -s $root/usr/share/plymouth/themes/paworaos/paworaos.script && -s $root/usr/share/plymouth/themes/paworaos/logo.png ]]
-    grep -REiq 'splash archisobasedir=' "$profile/efiboot" "$profile/syslinux"
+    for asset in paworaos.script logo.png background.png progress-track.png progress-indicator.png; do
+        [[ -s $root/usr/share/plymouth/themes/paworaos/$asset ]]
+    done
+    grep -REiq 'quiet splash archisobasedir=' "$profile/efiboot" "$profile/syslinux"
     grep -Fxq 'qmlFilename: review' "$root/etc/calamares/modules/pawora-review.conf"
     [[ -s $branding/review.qml && -s $branding/gnome.jpg && -s $branding/kde.jpg ]]
     [[ -s $branding/InstallerPage.qml && -s $branding/stylesheet.qss ]]
     grep -Fxq 'slideshow: show.qml' "$branding/branding.desc"
     [[ -s $branding/show.qml && -s $branding/welcome.svg && -f $root/usr/local/share/applications/calamares.desktop ]]
     if [[ $flavor == gnome ]]; then
-        grep -Fxq gnome-shell-extension-dash-to-panel "$packages"
+        if grep -Fxq gnome-shell-extension-dash-to-panel "$packages"; then exit 1; fi
+        ! grep -Fq 'dash-to-panel' "$root/usr/share/glib-2.0/schemas/99_paworaos_live.gschema.override"
         grep -q "favorite-apps=.*'calamares.desktop'" "$root/usr/share/glib-2.0/schemas/99_paworaos_live.gschema.override"
     else
         grep -Fq 'applications:calamares.desktop' "$root/usr/share/plasma/look-and-feel/org.pawora.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"

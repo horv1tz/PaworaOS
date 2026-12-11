@@ -38,6 +38,21 @@ def wallpapers():
         yield image, key, name, folder, path
 
 
+def scaled_logo(max_size):
+    with Image.open(ASSETS / 'pawora-os-logo.png') as original:
+        logo = original.convert('RGBA')
+        logo = logo.crop(logo.getchannel('A').getbbox())
+        logo.thumbnail(max_size, Image.Resampling.LANCZOS)
+        return logo
+
+
+def boot_background(size):
+    with Image.open(WALLPAPERS / f'Brand/{DEFAULT}.png') as source:
+        background = ImageOps.fit(source.convert('RGB'), size, method=Image.Resampling.LANCZOS)
+    # Keep menu entries and the splash logo readable without losing the Orbit art.
+    return Image.blend(background, Image.new('RGB', size, '#100d1b'), 0.78)
+
+
 def install_branding(root, grub=False):
     shutil.copytree(BOOT / 'root/usr', root / 'usr', dirs_exist_ok=True)
     mkinitcpio = 'etc/mkinitcpio.conf.d/zz-pawora-splash.conf'
@@ -49,18 +64,31 @@ def install_branding(root, grub=False):
                             method=Image.Resampling.LANCZOS, color=(0, 0, 0, 0))
         icon.save(output(root, 'usr/share/icons/hicolor/256x256/apps/paworaos.png'))
         splash = root / 'usr/share/plymouth/themes/paworaos'
-        icon.save(splash / 'logo.png')
-        light = Image.new('RGBA', (64, 4))
-        ImageDraw.Draw(light).rounded_rectangle((0, 0, 63, 3), radius=2, fill='#d8c8ff')
-        light.save(splash / 'light.png')
+        scaled_logo((420, 300)).save(splash / 'logo.png')
+        boot_background((1920, 1080)).save(splash / 'background.png', optimize=True)
+        track = Image.new('RGBA', (240, 6))
+        ImageDraw.Draw(track).rounded_rectangle((0, 0, 239, 5), radius=3, fill=(228, 215, 255, 55))
+        track.save(splash / 'progress-track.png')
+        indicator = Image.new('RGBA', (64, 6))
+        ImageDraw.Draw(indicator).rounded_rectangle((0, 0, 63, 5), radius=3, fill='#b99af4')
+        indicator.save(splash / 'progress-indicator.png')
 
     if grub:
         theme = root / 'boot/grub/themes/paworaos'
         shutil.copytree(BOOT / 'grub', theme, dirs_exist_ok=True)
-        with Image.open(WALLPAPERS / f'Brand/{DEFAULT}.png') as bg:
-            bg = ImageOps.fit(bg.convert('RGB'), (1024, 768), method=Image.Resampling.LANCZOS)
-            Image.blend(bg, Image.new('RGB', bg.size, '#201d32'), 0.72).save(theme / 'orbit.png')
-        Image.new('RGB', (8, 8), '#57446e').save(theme / 'selected_c.png')
+        boot_background((1920, 1080)).save(theme / 'orbit.png', optimize=True)
+        scaled_logo((240, 180)).save(theme / 'logo.png')
+        selection = Image.new('RGBA', (36, 36))
+        ImageDraw.Draw(selection).rounded_rectangle(
+            (0, 0, 35, 35), radius=8, fill=(142, 106, 218, 105),
+            outline=(206, 185, 255, 225), width=2)
+        slices = {
+            'nw': (0, 0, 12, 12), 'n': (12, 0, 24, 12), 'ne': (24, 0, 36, 12),
+            'w': (0, 12, 12, 24), 'c': (12, 12, 24, 24), 'e': (24, 12, 36, 24),
+            'sw': (0, 24, 12, 36), 's': (12, 24, 24, 36), 'se': (24, 24, 36, 36),
+        }
+        for name, box in slices.items():
+            selection.crop(box).save(theme / f'selected_{name}.png')
     shutil.copyfile(WALLPAPERS / 'CREDITS.txt', output(root, 'usr/share/doc/pawora-wallpapers/CREDITS.txt'))
     for image, key, name, folder, path in wallpapers():
         shutil.copyfile(image, output(root, path))

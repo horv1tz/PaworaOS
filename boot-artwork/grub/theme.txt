@@ -1,24 +1,51 @@
-# Keep GRUB's keyboard navigation, recovery entries, editor and console intact.
-title-text: "PaworaOS   /   Rolling"
+# PaworaOS Orbit. Keep keyboard navigation, recovery entries, editor and console.
+title-text: ""
 title-color: "#f6efff"
 desktop-image: "orbit.png"
-desktop-color: "#201d32"
+desktop-image-scale-method: "crop"
+desktop-color: "#100d1b"
 terminal-font: "Unicode 16"
+
++ image {
+    left = 8%
+    top = 6%
+    width = 220
+    height = 157
+    file = "logo.png"
+}
+
++ label {
+    left = 8%
+    top = 25%
+    color = "#c7b5ed"
+    text = "Arch Linux base  /  Rolling release"
+}
+
 + boot_menu {
     left = 8%
-    top = 33%
+    top = 34%
     width = 84%
-    height = 50%
-    item_height = 30
-    item_padding = 4
-    item_color = "#d2cadf"
+    height = 46%
+    item_height = 34
+    item_padding = 7
+    item_color = "#ddd5eb"
     selected_item_color = "#ffffff"
     selected_item_pixmap_style = "selected_*.png"
 }
+
 + label {
     id = "__timeout__"
     left = 8%
     top = 85%
     color = "#e4d7ff"
     text = "Starting in %d seconds"
+}
+
++ label {
+    left = 8%
+    top = 91%
+    width = 84%
+    align = "right"
+    color = "#b7a9cb"
+    text = "Enter: boot    E: edit    C: console"
 }

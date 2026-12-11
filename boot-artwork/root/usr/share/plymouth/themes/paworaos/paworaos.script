@@ -1,24 +1,37 @@
-Window.SetBackgroundTopColor(0.10, 0.09, 0.16);
-Window.SetBackgroundBottomColor(0.19, 0.15, 0.27);
-mark = Image("logo.png");
-logo = Sprite(mark);
-logo.SetPosition(Window.GetX() + (Window.GetWidth() - mark.GetWidth()) / 2,
-                 Window.GetY() + (Window.GetHeight() - mark.GetHeight()) / 2 - 20, 1);
-bar = Image("light.png");
-light = Sprite(bar);
-light.SetPosition(Window.GetX() + (Window.GetWidth() - bar.GetWidth()) / 2,
-                  logo.GetY() + mark.GetHeight() + 8, 2);
+# PaworaOS Orbit splash: branded artwork and an indeterminate progress bar.
+background_image = Image("background.png");
+background_image = background_image.Scale(Window.GetWidth(), Window.GetHeight());
+background = Sprite(background_image);
+background.SetPosition(Window.GetX(), Window.GetY(), 0);
+
+logo_image = Image("logo.png");
+logo = Sprite(logo_image);
+logo.SetPosition(Window.GetX() + (Window.GetWidth() - logo_image.GetWidth()) / 2,
+                 Window.GetY() + (Window.GetHeight() - logo_image.GetHeight()) / 2 - 64, 1);
+
+track_image = Image("progress-track.png");
+track = Sprite(track_image);
+track.SetPosition(Window.GetX() + (Window.GetWidth() - track_image.GetWidth()) / 2,
+                  logo.GetY() + logo_image.GetHeight() + 42, 2);
+
+indicator_image = Image("progress-indicator.png");
+indicator = Sprite(indicator_image);
+indicator.SetPosition(track.GetX(), track.GetY(), 3);
+
 label = Sprite();
 fun caption(text) {
     message = Image.Text(text, 0.95, 0.92, 1.0);
     label.SetImage(message);
     label.SetPosition(Window.GetX() + (Window.GetWidth() - message.GetWidth()) / 2,
-                      light.GetY() + 20, 3);
+                      track.GetY() + 30, 4);
 }
+
 phase = 0;
 fun refresh() {
-    global.phase += 0.045;
-    light.SetOpacity(0.65 + 0.35 * Math.Sin(global.phase));
+    global.phase += 0.04;
+    travel = track_image.GetWidth() - indicator_image.GetWidth();
+    position = (Math.Sin(global.phase) + 1) * travel / 2;
+    indicator.SetPosition(track.GetX() + position, track.GetY(), 3);
 }
 fun normal() { caption(""); }
 fun password(prompt, count) {

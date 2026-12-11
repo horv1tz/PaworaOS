@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Restyled the Calamares sidebar, navigation, welcome screen, desktop selection, installation plan, and slideshow. The custom pages adapt to light and dark palettes and small windows.
+- Removed Dash to Panel from GNOME Live in favor of the stock Activities overview, and refreshed the PaworaOS Plymouth splash and GRUB menu with shared Orbit artwork and a clear selection style.
 - Added separate target disk selection for clean installation with other drives connected. The preflight rejects a partitioning plan that targets a different disk or a target that already has partitions.
 - Expanded the CI matrix to both firmware modes and all live-to-installed desktop paths. UEFI tests use virtual USB storage and check a second disk for modifications. Local tests can use QEMU software emulation when KVM is unavailable.
 - Added first-party Arch package recipes for release identity, branding, GNOME settings, and KDE settings, and wired them into clean target builds.
