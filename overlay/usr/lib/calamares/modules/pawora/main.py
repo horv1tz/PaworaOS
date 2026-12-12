@@ -114,16 +114,17 @@ def disk_identity(disk):
     return [disk.get(key) for key in ('disk-seq', 'wwn', 'serial', 'model', 'size')]
 
 
-def validate_target(target, cmdline):
+def validate_target(target, cmdline, minimum=25 * 2**30):
     disk = blank_disk(block_devices(), target, cmdline)
     initial = json.loads(os.environ.get('PAWORA_DISKS', '{}'))
     identity = disk_identity(disk)
     if not identity[0] or initial.get(target) != identity:
         raise InstallerError('Диск изменился или не опознан. Перезапустите установщик.',
                              'Disk changed or could not be identified. Restart the installer.')
-    if int(disk.get('size') or 0) < 25 * 2**30:
-        raise InstallerError('Для установки нужен диск от 25 ГиБ.',
-                             'The target disk must be at least 25 GiB.')
+    if int(disk.get('size') or 0) < minimum:
+        gib = (minimum + 2**30 - 1) // 2**30
+        raise InstallerError(f'Для установки нужен диск от {gib} ГиБ.',
+                             f'The target disk must be at least {gib} GiB.')
     if run_command('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', target).strip():
         raise InstallerError('На диске обнаружены данные. Установка остановлена.',
                              'The target disk contains a data signature. Installation was stopped.')
@@ -139,6 +140,23 @@ def verify_payload(payload):
     run_command('unsquashfs', '-s', str(payload))
 
 
+def required_space(local, cache):
+    # pacman records the uncompressed installed size in each local desc.
+    total = 0
+    for desc in local.glob('*/desc'):
+        fields = desc.read_text(encoding='utf-8', errors='replace').splitlines()
+        # libalpm omits zero sizes for metapackages such as base.
+        if '%SIZE%' not in fields:
+            continue
+        pos = fields.index('%SIZE%')
+        if pos + 1 >= len(fields) or not fields[pos + 1].isdigit():
+            raise ValueError('Invalid installed size in ' + desc.name)
+        total += int(fields[pos + 1])
+    archives = sum(item.stat().st_size for item in cache.iterdir() if item.is_file())
+    # Allow for ext4 overhead, ESP, initramfs and working space during upgrades.
+    return max(25 * 2**30, total * 12 // 10 + archives + 5 * 2**30)
+
+
 def check_packages(payload, packages):
     # Extract only the selected desktop's local package database. Never
     # perform a transaction against the running live system.
@@ -147,8 +165,9 @@ def check_packages(payload, packages):
         run_command('unsquashfs', '-no-progress', '-d', root, str(payload), 'var/lib/pacman/local')
         if not (db / 'local/ALPM_DB_VERSION').is_file() or not any((db / 'local').glob('*/desc')):
             raise InstallerError('В образе нет базы пакетов.', 'Missing target package database.')
+        cache = Path(os.environ['PAWORA_CACHE'])
         pacman = ('pacman', '--root', root, '--dbpath', str(db), '--gpgdir', '/etc/pacman.d/gnupg',
-                  '--cachedir', root, '--logfile', root + '/pacman.log', '--noconfirm')
+                  '--cachedir', str(cache), '--logfile', root + '/pacman.log', '--noconfirm')
         run_command(*pacman, '-Sy')
         catalog = set(run_command(*pacman, '-Slq').splitlines())
         missing = set(packages) - catalog
@@ -158,6 +177,7 @@ def check_packages(payload, packages):
         # --print disables conflict checks. Prepare a real database-only
         # transaction in the disposable root, with no package scripts.
         run_command(*pacman, '-Su', '--needed', '--dbonly', '--noscriptlet', '--', *packages)
+        return required_space(db / 'local', cache)
 
 
 def check(packages, helper, payload, erase, selected, planned, boot_disk):
@@ -175,9 +195,8 @@ def check(packages, helper, payload, erase, selected, planned, boot_disk):
         artifact = DATA / 'helpers' / (helper + '.pkg.tar.zst')
         run_command('gpgv', '--keyring', '/usr/share/pacman/keyrings/paworaos.gpg',
                     str(artifact) + '.sig', str(artifact))
-    if packages:
-        check_packages(payload, packages)
-    validate_target(target, cmdline)
+    minimum = check_packages(payload, packages) if packages else 25 * 2**30
+    validate_target(target, cmdline, minimum)
 
 
 def install(target, packages, helper):
@@ -194,6 +213,12 @@ def install(target, packages, helper):
     inside('pacman-key', '--init')
     inside('pacman-key', '--populate', 'archlinux', 'paworaos')
     if packages:
+        # pacman checks signatures again and downloads any changed versions.
+        target_cache = root / 'var/cache/pacman/pkg'
+        target_cache.mkdir(parents=True, exist_ok=True)
+        for archive in Path(os.environ['PAWORA_CACHE']).glob('*.pkg.tar.*'):
+            if archive.is_file() and not archive.is_symlink() and not archive.name.endswith('.part'):
+                shutil.copyfile(archive, target_cache / archive.name)
         # networkcfg copies the live resolved symlink, but target /run is a new tmpfs.
         resolv = root / 'etc/resolv.conf'
         resolv.unlink(missing_ok=True)

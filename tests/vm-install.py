@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Black-box install test. Use only a newly created virtual disk, with no NIC or host mounts."""
+"""Black-box install test. Use only a newly created virtual disk, without host mounts. Networking is opt-in."""
 import argparse
 import csv
 import io
@@ -25,9 +25,7 @@ OVMF_DIR = Path(os.environ.get('PAWORA_OVMF_DIR', '/usr/share/OVMF')).resolve()
 
 def evidence_directory(path):
     path.mkdir(parents=True, exist_ok=True)
-    if any(path.iterdir()):
-        return Path(tempfile.mkdtemp(prefix='run-', dir=path))
-    return path
+    return Path(tempfile.mkdtemp(prefix='run-', dir=path))
 
 
 def match_words(rows, tokens):
@@ -142,7 +140,7 @@ def qemu_path(path):
 
 
 @contextmanager
-def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm'):
+def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm', online=False):
     sock = work / 'qmp'; sock.unlink(missing_ok=True)
     cpu = 'host' if accel == 'kvm' else 'max'
     cmd = ['qemu-system-x86_64', '-machine', f'q35,accel={accel}', '-cpu', cpu,
@@ -150,6 +148,8 @@ def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm'):
            '-device', 'qemu-xhci', '-device', 'usb-tablet', '-nic', 'none',
            '-qmp', f'unix:{qemu_path(sock)},server=on,wait=off',
            '-drive', f'if=virtio,format=qcow2,file={qemu_path(work / "disk.qcow2")}']
+    if online:
+        cmd += ['-netdev', 'user,id=nat', '-device', 'virtio-net-pci,netdev=nat,romfile=']
     if os.environ.get('PAWORA_QEMU_DATA'):
         cmd += ['-L', os.environ['PAWORA_QEMU_DATA']]
     if firmware == 'uefi':
@@ -191,7 +191,7 @@ def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm'):
                 proc.wait()
 
 
-def test(iso, evidence, fw, target, accel):
+def test(iso, evidence, fw, target, accel, online=False):
     dm = 'gdm' if target == 'gnome' else 'sddm'
     password = 'Vm!' + secrets.token_hex(9)
     with tempfile.TemporaryDirectory() as tmp:
@@ -211,7 +211,7 @@ def test(iso, evidence, fw, target, accel):
                 disk.truncate(32 * 2**20)
             with other_disk.open('rb') as disk:
                 checksum = file_digest(disk, 'sha256').digest()
-        with boot(work, fw, evidence, iso, other_disk, accel=accel) as c:
+        with boot(work, fw, evidence, iso, other_disk, accel=accel, online=online) as c:
             # Both live shells expose their command runner with Alt+F2.
             for _ in range(12):
                 time.sleep(12); c.key('alt','f2'); time.sleep(1)
@@ -225,12 +225,23 @@ def test(iso, evidence, fw, target, accel):
             for _ in range(3):  # welcome, location, keyboard
                 c.find('Next', click=True)
             c.find('KDE Plasma' if target == 'kde' else 'GNOME', click=True)
+            if online:
+                # Tab through the application checkboxes to scroll them into view.
+                for _ in range(4):
+                    c.key('tab')
+                    try:
+                        c.find('VLC', timeout=3, click=True)
+                        break
+                    except TimeoutError:
+                        continue
+                else:
+                    raise TimeoutError('VLC checkbox')
             c.snap(evidence/'choice.png'); c.find('Next', click=True)
             c.find('Erase disk', click=True); c.find('Next', click=True)
             c.find('What is your name'); c.type('tester')
             for _ in range(3): c.key('tab')  # login and hostname are populated by Calamares
             c.type(password); c.key('tab'); c.type(password); c.find('Next', click=True)
-            c.find('Installation plan'); c.find('Nothing'); c.snap(evidence/'review.png')
+            c.find('Installation plan'); c.find('vlc' if online else 'Nothing'); c.snap(evidence/'review.png')
             c.find('Next', click=True); c.find('Install', click=True); c.find('Install Now', click=True)
             c.find('All done', timeout=1500); c.snap(evidence/'installed.png')
         if other_disk is not None:
@@ -256,6 +267,8 @@ def test(iso, evidence, fw, target, accel):
                        f"systemctl is-active --quiet {dm} && test -x /usr/bin/{shell} && test ! -e /usr/bin/{other} && "
                        "! getent passwd live && grep -q splash /proc/cmdline && test -s /boot/grub/themes/paworaos/theme.txt && "
                        "test paworaos = `plymouth-set-default-theme` && printf 'PAWORA %s\\n' VERIFIED")
+            if online:
+                command = 'pacman -Q vlc && ' + command
             c.type(command); c.key('ret'); c.find('PAWORA VERIFIED', timeout=90); c.snap(evidence/'first-boot.png')
 
 
@@ -268,6 +281,7 @@ if __name__ == '__main__':
     p.add_argument('--target', required=True, choices=('gnome', 'kde'))
     p.add_argument('--accel', choices=('kvm', 'tcg'), default='kvm',
                    help='KVM by default; use tcg for slower software emulation on Linux/WSL without KVM access')
+    p.add_argument('--online', action='store_true', help='Enable NAT during setup and verify VLC after offline reboot')
     args = p.parse_args()
     image = args.iso.resolve()
     if not image.is_file() or not image.name.startswith(f'paworaos-{args.live}-') or image.suffix != '.iso':
@@ -278,4 +292,4 @@ if __name__ == '__main__':
         p.error('/dev/kvm is not accessible; pass --accel tcg to run without KVM')
     evidence = evidence_directory(args.evidence.resolve())
     print('Screenshots:', evidence, flush=True)
-    test(image, evidence, args.firmware, args.target, args.accel)
+    test(image, evidence, args.firmware, args.target, args.accel, args.online)

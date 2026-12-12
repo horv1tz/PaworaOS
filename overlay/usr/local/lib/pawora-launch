@@ -5,4 +5,8 @@ cd /
 export QT_QPA_PLATFORM=xcb
 PAWORA_DISKS=$(/usr/bin/python -I /usr/local/lib/pawora-disk-info.py)
 export PAWORA_DISKS
-exec /usr/bin/calamares
+# Keep verified packages between the two Calamares jobs for this session only.
+PAWORA_CACHE=$(mktemp -d /tmp/pawora-cache.XXXXXXXX)
+export PAWORA_CACHE
+trap 'rm -rf -- "$PAWORA_CACHE"' EXIT
+/usr/bin/calamares

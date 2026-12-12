@@ -14,6 +14,18 @@ touch kde.packages
 if target_package_list . kde; then exit 1; fi
 printf 'kde\ncommon\n' > kde.packages
 [[ $(target_package_list . kde) == $'common\nkde\ntarget' ]]
+printf '# ignored\r\n gdm  # display manager\r\n\n' > gnome.packages
+[[ $(target_package_list . gnome) == $'common\ngdm\ntarget' ]]
+for bad in '# comment' '--invalid' 'two names'; do
+    echo "$bad" > gnome.packages
+    if target_package_list . gnome; then exit 1; fi
+done
+for bad in 2026.02.29.000000 2026.01.01.250000 2026.99.99.256199; do
+    echo "$bad" > iso-version
+    if iso_version_for .; then exit 1; fi
+done
+echo 2024.02.29.235959 > iso-version
+[[ $(iso_version_for .) == 2024.02.29.235959 ]]
 echo original > input/test.iso
 publish_image input/test.iso out
 echo changed > input/test.iso

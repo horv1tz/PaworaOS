@@ -9,15 +9,22 @@ iso_version_for() {
         version=$(date -u -r "$1/paworaos.db" +%Y.%m.%d.%H%M%S)
     fi
     [[ $version =~ ^[0-9]{4}([.][0-9]{2}){2}[.][0-9]{6}$ ]] || return 1
+    local stamp="${version:0:4}-${version:5:2}-${version:8:2} ${version:11:2}:${version:13:2}:${version:15:2}"
+    [[ $(date -u -d "$stamp" +%Y.%m.%d.%H%M%S) == "$version" ]] || return 1
     printf '%s\n' "$version"
 }
 
 target_package_list() {
     local list
     for list in "$1/"{common,target,"$2"}.packages; do
-        grep -q '[^[:space:]]' "$list" || { echo "Missing or empty package list: $list" >&2; return 1; }
-    done
-    sort -u "$1/"{common,target,"$2"}.packages
+        LC_ALL=C awk '
+            { sub(/#.*/, ""); gsub(/^[[:space:]]+|[[:space:]]+$/, "") }
+            !length { next }
+            !/^[a-z0-9@_+][a-z0-9@._+-]*$/ { print "Invalid package in " FILENAME ":" FNR > "/dev/stderr"; exit 1 }
+            { print; count++ }
+            END { if (!count) { print "Empty package list: " FILENAME > "/dev/stderr"; exit 1 } }
+        ' "$list" || return 1
+    done | LC_ALL=C sort -u
 }
 
 publish_image() {

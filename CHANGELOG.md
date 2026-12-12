@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a candidate-specific acceptance record for ten VM scenarios and physical USB tests of both editions.
+- Reuse downloaded packages during setup, estimate space for optional software, and reject invalid build dates and package names.
+
 - Restyled the Calamares sidebar, navigation, welcome screen, desktop selection, installation plan, and slideshow. The custom pages adapt to light and dark palettes and small windows.
 - Added separate target disk selection for clean installation with other drives connected. The preflight rejects a partitioning plan that targets a different disk or a target that already has partitions.
 - Expanded the CI matrix to both firmware modes and all live-to-installed desktop paths. UEFI tests use virtual USB storage and check a second disk for modifications. Local tests can use QEMU software emulation when KVM is unavailable.

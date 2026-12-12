@@ -92,7 +92,7 @@ jobs:
           retention-days: 7
 
   vm-install:
-    name: Offline first boot (${{ matrix.firmware }}, ${{ matrix.edition }} → ${{ matrix.target }})
+    name: ${{ matrix.mode }} first boot (${{ matrix.firmware }}, ${{ matrix.edition }} → ${{ matrix.target }})
     needs: iso
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -102,6 +102,10 @@ jobs:
         firmware: [bios, uefi]
         edition: [gnome, kde]
         target: [gnome, kde]
+        mode: [offline]
+        include:
+          - { firmware: uefi, edition: gnome, target: gnome, mode: online }
+          - { firmware: uefi, edition: kde, target: kde, mode: online }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -120,11 +124,11 @@ jobs:
         run: |
           (cd image && sha256sum --strict -c *.iso.sha256)
           /usr/bin/python3 tests/vm-install.py '${{ matrix.edition }}' image/*.iso evidence \
-            --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}'
+            --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}' ${{ matrix.mode == 'online' && '--online' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vm-${{ matrix.firmware }}-${{ matrix.edition }}-to-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: evidence/*.png
+          name: vm-${{ matrix.mode }}-${{ matrix.firmware }}-${{ matrix.edition }}-to-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: evidence/**/*.png
           if-no-files-found: warn
           retention-days: 7

@@ -36,3 +36,16 @@ bash scripts/verify-release.sh /path/to/image.iso /path/to/metadata "$TRUSTED_FI
 ```
 
 The verifier requires exactly one primary key in the supplied keyring and matches it against the trusted fingerprint. It then verifies the manifest signature and the checksum of the specific ISO you supplied. Proceed only if it prints `OK` for that image.
+
+## Acceptance record
+
+From a clean checkout of the exact build commit, use Python 3.11 or newer:
+
+```bash
+python3 scripts/release_checks.py init out ../acceptance.json
+python3 scripts/release_checks.py check out ../acceptance.json
+```
+
+Initialize once, then fill in the record and run the second command. Keep the report outside the source tree. Record each of the eight offline and two online VM runs with a result and evidence link. Use the same ISO bytes for the [physical USB tests](TESTING.md) on dedicated blank disks. For each edition record the PC model, firmware (`bios` or `uefi`), tester alias, date and evidence. Omit serial numbers. Verify login after updating and rebooting, and compare the SHA-256 of a recovered test file. Mark only completed checks. Record unresolved failures in `open_blockers` and mark `blockers_reviewed` after triage.
+
+The script checks report completeness and candidate hashes. The release manager still needs to verify build provenance, evidence and signatures. No release is published automatically.

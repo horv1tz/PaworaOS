@@ -28,6 +28,7 @@ class HarnessTests(unittest.TestCase):
     def test_repeated_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = self.vm.evidence_directory(Path(tmp))
+            self.assertNotEqual(first, self.vm.evidence_directory(Path(tmp)))
             (first / 'failure.png').touch()
             second = self.vm.evidence_directory(Path(tmp))
             self.assertFalse(any(second.iterdir()))
@@ -59,6 +60,10 @@ class VmHostTests(unittest.TestCase):
         self.assertEqual(console.call('query-rx-filter'), [])
         self.assertTrue(console.snap(self.work / 'screen.png').is_file())
         return [entry['inserted'] for entry in console.call('query-block') if 'inserted' in entry]
+
+    def test_opt_in_network(self):
+        with self.vm.boot(self.work, 'bios', self.work, self.iso, accel='tcg', online=True) as console:
+            self.assertTrue(console.call('query-rx-filter'))
 
     def test_bios_cd_is_read_only(self):
         with self.vm.boot(self.work, 'bios', self.work, self.iso, accel='tcg') as console:

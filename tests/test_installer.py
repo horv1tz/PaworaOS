@@ -114,6 +114,20 @@ class InstallerTests(unittest.TestCase):
                 jobs.verify_payload(payload)
             run.assert_called_once()
 
+    def test_required_space(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp) / 'local'
+            (local / 'example').mkdir(parents=True)
+            (local / 'base').mkdir()
+            (local / 'base/desc').write_text('%NAME%\nbase\n')
+            desc = local / 'example/desc'
+            desc.write_text('%SIZE%\n123\n')
+            self.assertEqual(jobs.required_space(local, Path(tmp)), 25 * 2**30)
+            desc.write_text('%SIZE%\n' + str(20 * 2**30))
+            (Path(tmp) / 'cache.pkg.tar.zst').write_bytes(b'123')
+            self.assertEqual(jobs.required_space(local, Path(tmp)), 29 * 2**30 + 3)
+
+    @patch.dict(os.environ, PAWORA_CACHE='/tmp/mock-cache')
     def test_package_conflict_before_partitioning(self):
         def simulate(*args):
             if args[0] == 'unsquashfs':
