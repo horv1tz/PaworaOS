@@ -14,9 +14,10 @@ CI is configured for [eight installation paths](docs/TESTING.md): both live edit
 
 ## Next preview improvements
 
-1. Rebuild both ISOs, pass the CI matrix, and test USB boot and first boot from disk on test PCs.
-2. Check the redesigned pages together with the native Calamares screens at low resolutions. The standalone QML test already covers narrow windows, light and dark palettes, and scrolling to a focused field.
-3. Verify offline installation, optional packages, and installer errors in English and Russian in the built images.
+1. Check stock GNOME without Dash to Panel, the new Plymouth splash, Live bootloaders and the installed GRUB design, plus the GDM/SDDM login screens. Verify boot artwork separately on test PCs: packaged theme files do not prove correct rendering.
+2. Rebuild both ISOs, pass the CI matrix, and test USB boot and first boot from disk on test PCs.
+3. Check the redesigned pages together with the native Calamares screens at low resolutions. The standalone QML test already covers narrow windows, light and dark palettes, and scrolling to a focused field.
+4. Verify offline installation, optional packages, and installer errors in English and Russian in the built images.
 
 ## Hardware compatibility priorities
 

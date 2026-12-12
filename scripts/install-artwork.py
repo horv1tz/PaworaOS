@@ -38,6 +38,47 @@ def wallpapers():
         yield image, key, name, folder, path
 
 
+def scaled_logo(max_size):
+    with Image.open(ASSETS / 'pawora-os-logo.png') as original:
+        logo = original.convert('RGBA')
+        logo = logo.crop(logo.getchannel('A').getbbox())
+        logo.thumbnail(max_size, Image.Resampling.LANCZOS)
+        return logo
+
+
+def boot_background(size):
+    with Image.open(WALLPAPERS / f'Brand/{DEFAULT}.png') as source:
+        background = ImageOps.fit(source.convert('RGB'), size, method=Image.Resampling.LANCZOS)
+    # Keep menu entries and the splash logo readable without losing the Orbit art.
+    return Image.blend(background, Image.new('RGB', size, '#100d1b'), 0.78)
+
+
+def install_grub_theme(theme):
+    shutil.copytree(BOOT / 'grub', theme, dirs_exist_ok=True)
+    boot_background((1920, 1080)).save(theme / 'orbit.png', optimize=True)
+    scaled_logo((240, 180)).save(theme / 'logo.png')
+    selection = Image.new('RGBA', (36, 36))
+    ImageDraw.Draw(selection).rounded_rectangle(
+        (0, 0, 35, 35), radius=8, fill=(142, 106, 218, 105),
+        outline=(206, 185, 255, 225), width=2)
+    slices = {
+        'nw': (0, 0, 12, 12), 'n': (12, 0, 24, 12), 'ne': (24, 0, 36, 12),
+        'w': (0, 12, 12, 24), 'c': (12, 12, 24, 24), 'e': (24, 12, 36, 24),
+        'sw': (0, 24, 12, 36), 's': (12, 24, 24, 36), 'se': (24, 24, 36, 36),
+    }
+    for name, box in slices.items():
+        selection.crop(box).save(theme / f'selected_{name}.png')
+
+
+def install_live_profile(profile):
+    # Archiso copies profile/grub to /boot/grub on the ISO. Syslinux uses its
+    # own VESA background, while systemd-boot has no equivalent theme support.
+    if (profile / 'grub').is_dir():
+        install_grub_theme(profile / 'grub/themes/paworaos')
+    if (profile / 'syslinux').is_dir():
+        boot_background((640, 480)).save(profile / 'syslinux/splash.png', optimize=True)
+
+
 def install_branding(root, grub=False):
     shutil.copytree(BOOT / 'root/usr', root / 'usr', dirs_exist_ok=True)
     mkinitcpio = 'etc/mkinitcpio.conf.d/zz-pawora-splash.conf'
@@ -49,18 +90,17 @@ def install_branding(root, grub=False):
                             method=Image.Resampling.LANCZOS, color=(0, 0, 0, 0))
         icon.save(output(root, 'usr/share/icons/hicolor/256x256/apps/paworaos.png'))
         splash = root / 'usr/share/plymouth/themes/paworaos'
-        icon.save(splash / 'logo.png')
-        light = Image.new('RGBA', (64, 4))
-        ImageDraw.Draw(light).rounded_rectangle((0, 0, 63, 3), radius=2, fill='#d8c8ff')
-        light.save(splash / 'light.png')
+        scaled_logo((420, 300)).save(splash / 'logo.png')
+        boot_background((1920, 1080)).save(splash / 'background.png', optimize=True)
+        track = Image.new('RGBA', (240, 6))
+        ImageDraw.Draw(track).rounded_rectangle((0, 0, 239, 5), radius=3, fill=(228, 215, 255, 55))
+        track.save(splash / 'progress-track.png')
+        indicator = Image.new('RGBA', (64, 6))
+        ImageDraw.Draw(indicator).rounded_rectangle((0, 0, 63, 5), radius=3, fill='#b99af4')
+        indicator.save(splash / 'progress-indicator.png')
 
     if grub:
-        theme = root / 'boot/grub/themes/paworaos'
-        shutil.copytree(BOOT / 'grub', theme, dirs_exist_ok=True)
-        with Image.open(WALLPAPERS / f'Brand/{DEFAULT}.png') as bg:
-            bg = ImageOps.fit(bg.convert('RGB'), (1024, 768), method=Image.Resampling.LANCZOS)
-            Image.blend(bg, Image.new('RGB', bg.size, '#201d32'), 0.72).save(theme / 'orbit.png')
-        Image.new('RGB', (8, 8), '#57446e').save(theme / 'selected_c.png')
+        install_grub_theme(root / 'boot/grub/themes/paworaos')
     shutil.copyfile(WALLPAPERS / 'CREDITS.txt', output(root, 'usr/share/doc/pawora-wallpapers/CREDITS.txt'))
     for image, key, name, folder, path in wallpapers():
         shutil.copyfile(image, output(root, path))
@@ -80,7 +120,9 @@ def install_settings(root, desktop):
                                       encoding='utf-8', xml_declaration=True)
         uri = f'file:///usr/share/wallpapers/{default_key}/contents/images/1920x1080.png'
         output(root, 'usr/share/glib-2.0/schemas/99_paworaos.gschema.override').write_text(
-            f"[org.gnome.desktop.background]\npicture-uri='{uri}'\npicture-uri-dark='{uri}'\n", encoding='utf-8')
+            f"[org.gnome.desktop.background]\npicture-uri='{uri}'\npicture-uri-dark='{uri}'\n"
+            "[org.gnome.login-screen]\n"
+            "logo='/usr/share/icons/hicolor/256x256/apps/paworaos.png'\n", encoding='utf-8')
     else:
         # A Plasma 6 look-and-feel package inherits missing components from Breeze.
         theme = 'org.pawora.desktop'
@@ -88,6 +130,11 @@ def install_settings(root, desktop):
         metadata(output(root, folder / 'metadata.json'), 'Plasma/LookAndFeel', theme, 'PaworaOS')
         output(root, folder / 'contents/defaults').write_text(f'[Wallpaper]\nImage={default_key}\n', encoding='utf-8')
         output(root, 'etc/xdg/kdeglobals').write_text(f'[KDE]\nLookAndFeelPackage={theme}\n', encoding='utf-8')
+        wallpaper = f'/usr/share/wallpapers/{default_key}/contents/images/1920x1080.png'
+        output(root, 'usr/share/sddm/themes/breeze/theme.conf.user').write_text(
+            f'[General]\nbackground={wallpaper}\ntype=image\ncolor=#100d1b\n', encoding='utf-8')
+        output(root, 'etc/sddm.conf.d/10-paworaos-theme.conf').write_text(
+            '[Theme]\nCurrent=breeze\n', encoding='utf-8')
 
 
 def install(root, desktop, target=False):
@@ -105,6 +152,7 @@ if __name__ == '__main__':
     parser.add_argument('desktop', nargs='?', choices=('gnome', 'kde'))
     parser.add_argument('--component', choices=('full', 'branding', 'settings'), default='full')
     parser.add_argument('--target', action='store_true', help='also stage the installed GRUB theme')
+    parser.add_argument('--live-profile', type=Path, help='also stage GRUB and Syslinux artwork into an archiso profile')
     args = parser.parse_args()
     root = args.root.resolve(strict=True)
     if root == root.parent:
@@ -121,3 +169,8 @@ if __name__ == '__main__':
         install_settings(root, args.desktop)
     else:
         install(root, args.desktop, args.target)
+    if args.live_profile:
+        profile = args.live_profile.resolve(strict=True)
+        if profile == profile.parent:
+            parser.error('expected an archiso profile, not the filesystem root')
+        install_live_profile(profile)

@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=PaworaOS Orbit
-Description=PaworaOS wordmark and a breathing status light
+Description=PaworaOS Orbit logo with an indeterminate progress indicator
 ModuleName=script
 
 [script]

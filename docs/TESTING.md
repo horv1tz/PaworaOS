@@ -21,7 +21,7 @@ The ISO workflow runs eight offline paths on QEMU/KVM: it tests both target desk
 
 Run `PAWORA_VM_INTEGRATION=1 python3 tests/test_vm_install.py` to check BIOS and UEFI media handling without an ISO or KVM. Set `PAWORA_OVMF_DIR` and `PAWORA_QEMU_DATA` for custom firmware paths. Each test creates a fresh `run-*` subdirectory. Two additional UEFI jobs use `--online` to install VLC over NAT and verify it after reboot without a NIC.
 
-For a local run on Linux with QEMU, OVMF, Tesseract (EN/RU), Pillow, and KVM access:
+For a local run on Linux with QEMU, OVMF, Tesseract (English), Pillow, and KVM access:
 
 ```bash
 python tests/vm-install.py kde out/paworaos-kde-*-x86_64.iso evidence --firmware uefi --target gnome
@@ -42,7 +42,7 @@ The UI test covers wide and narrow windows, English and Russian, and light and d
 ## Boot and install offline
 
 1. Run the matrix once with legacy BIOS (e.g. SeaBIOS) and once with UEFI (e.g. OVMF, Secure Boot off **in the VM only**). Use the same firmware for installation and first boot. Give the disposable VM exactly one blank virtual disk (32 GB or more), and no physical disks passed through. Start a fresh disk for each run.
-2. Boot the ISO. Check the `live` session, welcome page, wallpaper picker, browser, audio and `nmcli device status`. Start **Install PaworaOS** from the bottom panel without opening the overview or menu. Check the labelled desktop preview cards and the installation review at the VM’s native resolution.
+2. Boot the ISO. Check the actual Live GRUB or Syslinux menu and Plymouth splash, the `live` session, welcome page, wallpaper picker, browser, audio and `nmcli device status`. Start **Install PaworaOS** from the applications menu (through **Activities** in GNOME). Check the labelled desktop preview cards and the installation review at the VM’s native resolution.
 3. Disconnect the virtual network. Leave optional apps unchecked and select no AUR helper. On the desktop cards, check the default, then test all four choices below. Complete the installation, detach the ISO and boot from disk.
 
 | Live ISO | Target desktop | Expected login manager |
@@ -63,7 +63,7 @@ pacman -Q lib32-glibc lib32-gcc-libs lib32-mesa
 getent passwd live
 ```
 
-Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, and `multilib` in the repository list. The last command should find **no** live user. Autologin should be off and the installer should no longer be pinned. In `lsblk -o NAME,PTTYPE,FSTYPE,MOUNTPOINTS`, expect `dos` (MBR) on BIOS, or `gpt` with an ESP mounted at `/boot/efi` on UEFI. Reconnect the network and test a full `sudo pacman -Syu`, then reboot.
+Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, and `multilib` in the repository list. The PaworaOS GRUB and Plymouth themes should appear when booting from disk, with the GDM logo or SDDM Orbit background on the login screen. The last command should find **no** live user. Autologin should be off and the installer should no longer be pinned. In `lsblk -o NAME,PTTYPE,FSTYPE,MOUNTPOINTS`, expect `dos` (MBR) on BIOS, or `gpt` with an ESP mounted at `/boot/efi` on UEFI. Reconnect the network and test a full `sudo pacman -Syu`, then reboot.
 
 ## Exercise installer choices and refusals
 

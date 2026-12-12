@@ -116,7 +116,17 @@ class Console:
         tokens = phrase.casefold().split()
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            raw = sp.check_output(['tesseract', str(self.snap()), 'stdout', '-l', 'eng+rus', '--psm', '11', 'tsv'], stderr=sp.DEVNULL, text=True, timeout=20)
+            try:
+                # All expected installer labels are English. Single-language OCR
+                # and one OpenMP worker avoid long stalls on loaded CI runners.
+                raw = sp.check_output(
+                    ['tesseract', str(self.snap()), 'stdout', '-l', 'eng', '--psm', '11', 'tsv'],
+                    stderr=sp.DEVNULL, text=True, timeout=45,
+                    env={**os.environ, 'OMP_THREAD_LIMIT': '1'})
+            except sp.TimeoutExpired:
+                print(f'OCR timed out while waiting for {phrase!r}; retrying', flush=True)
+                time.sleep(1)
+                continue
             rows = [r for r in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE) if r.get('text', '').strip()]
             matches = match_words(rows, tokens)
             if matches:

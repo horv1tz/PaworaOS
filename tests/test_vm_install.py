@@ -6,6 +6,30 @@ from pathlib import Path
 import subprocess as sp
 import tempfile
 import unittest
+from unittest.mock import patch
+
+
+def load_vm_module():
+    spec = importlib.util.spec_from_file_location('vm_install', Path(__file__).with_name('vm-install.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class OcrTests(unittest.TestCase):
+    def test_transient_ocr_timeout_is_retried(self):
+        vm = load_vm_module()
+        console = vm.Console.__new__(vm.Console)
+        console.snap = lambda: Path('screen.ppm')
+        timeout = sp.TimeoutExpired(['tesseract'], 45)
+        with patch.object(vm.sp, 'check_output', side_effect=[timeout, 'page_num\tblock_num\tpar_num\tline_num\ttext\n1\t1\t1\t1\tNext\n']) as ocr, \
+                patch.object(vm.time, 'sleep'):
+            console.find('Next', timeout=5)
+        self.assertEqual(ocr.call_count, 2)
+        command = ocr.call_args.args[0]
+        self.assertEqual(command[command.index('-l') + 1], 'eng')
+        self.assertEqual(ocr.call_args.kwargs['timeout'], 45)
+        self.assertEqual(ocr.call_args.kwargs['env']['OMP_THREAD_LIMIT'], '1')
 
 
 class HarnessTests(unittest.TestCase):
@@ -40,12 +64,10 @@ class HarnessTests(unittest.TestCase):
 class VmHostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location('vm_install', Path(__file__).with_name('vm-install.py'))
-        cls.vm = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.vm)
+        cls.vm = load_vm_module()
         langs = sp.check_output(['tesseract', '--list-langs'], text=True).splitlines()
-        if not {'eng', 'rus'} <= set(langs):
-            raise RuntimeError('Tesseract needs English and Russian OCR data')
+        if 'eng' not in langs:
+            raise RuntimeError('Tesseract needs English OCR data')
 
     def setUp(self):
         scratch = self.enterContext(tempfile.TemporaryDirectory(prefix='pawora,vm-'))

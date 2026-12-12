@@ -49,7 +49,7 @@ GRUB_DISTRIBUTOR="PaworaOS"
 GRUB_THEME="/boot/grub/themes/paworaos/theme.txt"
 GRUB_TERMINAL_OUTPUT="gfxterm"
 GRUB_TIMEOUT_STYLE="menu"
-GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} splash"
+GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} quiet splash"
 GRUB
     # Plymouth owns its config; select the packaged theme before regenerating
     # the initramfs. Fail rather than shipping a splash that cannot load at boot.
