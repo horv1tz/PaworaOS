@@ -8,7 +8,7 @@ jobs:
     container: archlinux:base
     steps:
       - uses: actions/checkout@v4
-      - run: pacman -Syu --needed --noconfirm archiso python python-pillow diffutils
+      - run: pacman -Syu --needed --noconfirm archiso python python-pillow diffutils squashfs-tools
       - run: bash tests/check-profiles.sh
       - run: bash tests/check-iso-helpers.sh
       - run: python -m unittest discover -s tests -p 'test_*.py'

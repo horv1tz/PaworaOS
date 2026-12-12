@@ -1,4 +1,6 @@
 import hashlib
+import shutil
+import subprocess
 import json
 import os
 import importlib.util
@@ -35,17 +37,42 @@ class InstallerTests(unittest.TestCase):
             self.assertIn('Некорректное имя', jobs.run()[1])
 
     def test_one_offline_desktop_per_choice(self):
-        config = (ROOT / 'overlay/etc/calamares/modules/unpackfs.conf').read_text()
         with tempfile.TemporaryDirectory() as tmp, patch.object(jobs, 'DATA', Path(tmp)):
             for desktop in ('gnome', 'kde'):
                 (Path(tmp) / f'target-{desktop}.sfs').touch()
             for desktop in ('gnome', 'kde'):
                 payload = jobs.selected_payload(desktop == 'gnome', desktop == 'kde')
                 self.assertEqual(payload.name, f'target-{desktop}.sfs')
-                self.assertIn(f'source: /usr/share/paworaos/{payload.name}\n    condition: paworaInstall{desktop.title()}', config)
             (Path(tmp) / 'target-kde.sfs').unlink()
             with self.assertRaisesRegex(ValueError, 'отсутствует образ kde'):
                 jobs.selected_payload(False, True)
+
+    def test_extract_refuses_live_or_wrong_disk(self):
+        with patch.object(jobs, 'extract_image') as unpack, tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(jobs.InstallerError):
+                jobs.extract('/', '/dev/vda', '/mock')
+            with patch.object(jobs.os.path, 'ismount', return_value=True), patch.object(
+                    jobs, 'run_command', side_effect=['/dev/vdb1', '/dev/vdb1 part\n/dev/vdb disk']):
+                with self.assertRaises(jobs.InstallerError):
+                    jobs.extract(tmp, '/dev/vda', '/mock')
+            unpack.assert_not_called()
+
+    @unittest.skipUnless(shutil.which('mksquashfs') and shutil.which('unsquashfs'), 'needs squashfs-tools')
+    def test_extract_real_squashfs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst, image = (Path(tmp) / name for name in ('src', 'dst', 'root.sfs'))
+            (src / 'etc').mkdir(parents=True)
+            (src / 'etc/os-release').write_text('ID=paworaos\n')
+            for special in ('dev', 'proc', 'sys', 'run', 'boot/efi'):
+                for base in (src, dst):
+                    (base / special).mkdir(parents=True)
+                    (base / special / 'marker').write_text(base.name)
+            subprocess.run(['mksquashfs', src, image, '-noappend', '-no-progress', '-processors', '1'],
+                           check=True, stdout=subprocess.DEVNULL)
+            jobs.extract_image(image, dst)
+            for marker in dst.rglob('marker'):
+                self.assertEqual(marker.read_text(), 'dst')
+            self.assertEqual(len(list(dst.rglob('marker'))), 5)
 
     def test_invalid_desktop_conditions(self):
         for flags in [(None, None), (True, True), (False, False), (1, False), (True, 'false')]:
@@ -225,7 +252,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_sequence_and_multilib(self):
         settings = (ROOT / 'overlay/etc/calamares/settings.conf').read_text()
-        self.assertIn('exec: [ pawora@check, partition, mount, unpackfs', settings)
+        self.assertIn('exec: [ pawora@check, partition, mount, pawora@extract', settings)
         self.assertIn('prompt-install: true', settings)
         conf = (ROOT / 'overlay/etc/pacman.conf').read_text()
         self.assertIn('[multilib]\nInclude = /etc/pacman.d/mirrorlist', conf)

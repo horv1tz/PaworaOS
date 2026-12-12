@@ -38,6 +38,8 @@ check_splash() {
 check_splash
 unsquashfs -cat "$tmp/live.sfs" etc/calamares/settings.conf > "$tmp/installer.conf"
 grep -Fxq 'branding: paworaos' "$tmp/installer.conf"
+grep -Fq "mount, pawora@extract, machineid" "$tmp/installer.conf"
+unsquashfs -cat "$tmp/live.sfs" etc/calamares/modules/pawora-extract.conf | grep -Fx "phase: extract" >/dev/null
 for asset in InstallerPage.qml stylesheet.qss welcome.svg notesqml.qml review.qml show.qml; do
     unsquashfs -cat "$tmp/live.sfs" "etc/calamares/branding/paworaos/$asset" > "$tmp/branding-asset"
     [[ -s $tmp/branding-asset ]]

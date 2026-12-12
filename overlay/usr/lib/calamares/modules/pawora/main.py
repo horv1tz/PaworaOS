@@ -97,12 +97,11 @@ def partition_target(erase, selected, planned, boot_disk, uefi):
 
 
 def selected_payload(gnome, kde):
-    # Calamares treats non-boolean unpackfs conditions as true. Fail closed
-    # before partitioning rather than unpacking zero or two roots.
+    # Require exactly one selection before partitioning and extraction.
     if type(gnome) is not bool or type(kde) is not bool or gnome == kde:
         raise InstallerError('Выберите один рабочий стол: GNOME или KDE Plasma.',
                              'Choose exactly one desktop: GNOME or KDE Plasma.')
-    # unpackfs also requires every declared (even unselected) source to exist.
+    # Both desktops must be present on every supported ISO.
     for desktop in ('gnome', 'kde'):
         if not (DATA / f'target-{desktop}.sfs').is_file():
             raise InstallerError(f'На ISO отсутствует образ {desktop}. Проверьте ISO и его SHA-256.',
@@ -199,6 +198,32 @@ def check(packages, helper, payload, erase, selected, planned, boot_disk):
     validate_target(target, cmdline, minimum)
 
 
+def extract_image(payload, root):
+    # Calamares has already mounted the runtime filesystems and the ESP.
+    # Do not unpack over their contents or change their permissions.
+    run_command('unsquashfs', '-no-progress', '-f', '-excludes', '-d', str(root),
+                str(payload), 'dev', 'proc', 'sys', 'run', 'boot/efi')
+    root.chmod(0o755)
+    if 'ID=paworaos' not in (root / 'etc/os-release').read_text().splitlines():
+        raise InstallerError('Не найдена установленная PaworaOS.', 'Missing PaworaOS identity after extraction.')
+
+
+def extract(target, selected, payload):
+    if not target or not selected:
+        raise InstallerError('Не указана цель распаковки.', 'Missing extraction target.')
+    root = Path(target).resolve(strict=True)
+    if root == root.parent or not os.path.ismount(root):
+        raise InstallerError('Нужен отдельный раздел.', 'A separate root mount is required.')
+    device = run_command('findmnt', '-rn', '-M', str(root), '-t', 'ext4', '-o', 'SOURCE').strip()
+    if not device.startswith('/dev/') or not device.isprintable():
+        raise InstallerError('Не найден раздел ext4.', 'No ext4 root partition found.')
+    parents = run_command('lsblk', '-snrpo', 'PATH,TYPE', device).splitlines()
+    disks = [row.split()[0] for row in parents if row.endswith(' disk')]
+    if disks != [selected] or (root / 'etc/os-release').exists():
+        raise InstallerError('Цель распаковки не совпадает с планом.', 'Unexpected extraction target.')
+    extract_image(payload, root)
+
+
 def install(target, packages, helper):
     if not target:
         raise InstallerError('Calamares не указал корень установленной ОС.',
@@ -247,6 +272,9 @@ def run():
             payload = selected_payload(gs.value('paworaInstallGnome'), gs.value('paworaInstallKde'))
             check(packages, helper, payload, gs.value('paworaPlanErase'), gs.value('paworaSelectedDisk'),
                   gs.value('paworaPlanDisk'), gs.value('paworaPlanBootDisk'))
+        elif phase == 'extract':
+            payload = selected_payload(gs.value('paworaInstallGnome'), gs.value('paworaInstallKde'))
+            extract(gs.value('rootMountPoint'), gs.value('paworaSelectedDisk'), payload)
         elif phase == 'install':
             install(gs.value('rootMountPoint'), packages, helper)
         else:

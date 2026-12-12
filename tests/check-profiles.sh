@@ -33,6 +33,7 @@ for flavor in gnome kde; do
         grep -Rqx 'MENU BACKGROUND splash.png' "$profile/syslinux"
     fi
     grep -REiq 'quiet splash archisobasedir=' "$profile/efiboot" "$profile/syslinux"
+    grep -Fxq "phase: extract" "$root/etc/calamares/modules/pawora-extract.conf"
     grep -Fxq 'qmlFilename: review' "$root/etc/calamares/modules/pawora-review.conf"
     [[ -s $branding/review.qml && -s $branding/gnome.jpg && -s $branding/kde.jpg ]]
     [[ -s $branding/InstallerPage.qml && -s $branding/stylesheet.qss ]]

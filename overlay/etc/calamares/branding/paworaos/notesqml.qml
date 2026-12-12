@@ -11,7 +11,7 @@ InstallerPage {
 
     function onActivate() {}
     function onLeave() {
-        // unpackfs conditions are boolean GlobalStorage values, not desktop names.
+        // Pass exactly one desktop selection to both preflight and extraction.
         Global.insert("paworaInstallGnome", page.chosen === "gnome")
         Global.insert("paworaInstallKde", page.chosen === "kde")
         let names = []
