@@ -348,7 +348,23 @@ def test(iso, evidence, fw, target, accel, online=False):
             print('KVM unavailable after setup. Using TCG for the installed system.', flush=True)
             accel = 'tcg'
         with boot(work, fw, evidence, accel=accel) as c:
-            for _ in range(18):
+            # Ctrl+Alt+F3 cancels the GRUB countdown if firmware is slow.
+            # Let the default entry boot before trying to switch consoles.
+            try:
+                c.find('Advanced options for', timeout=35)
+                c.snap(evidence/'grub.png')
+                c.key('ret')
+            except TimeoutError:
+                pass  # The boot menu can expire before OCR sees it.
+            time.sleep(25)
+            for _ in range(30):
+                try:
+                    c.find('Advanced options for', timeout=1)
+                    c.key('ret')
+                    time.sleep(15)
+                    continue
+                except TimeoutError:
+                    pass
                 time.sleep(6); c.key('ctrl','alt','f3')
                 try:
                     c.find('login', timeout=6); break
