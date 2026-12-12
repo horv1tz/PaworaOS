@@ -163,31 +163,39 @@ class Console:
         tokens = phrase.casefold().split()
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            try:
-                # All expected installer labels are English. Single-language OCR
-                # and one OpenMP worker avoid long stalls on loaded CI runners.
-                screen = self.snap()
-                raw = sp.check_output(
-                    ['tesseract', str(screen), 'stdout', '-l', 'eng', '--psm', '11', 'tsv'],
-                    stderr=sp.DEVNULL, text=True, timeout=45,
-                    env={**os.environ, 'OMP_THREAD_LIMIT': '1'})
-            except sp.TimeoutExpired:
-                print(f'OCR timed out while waiting for {phrase!r}; retrying', flush=True)
-                time.sleep(1)
-                continue
-            rows = [r for r in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE) if r.get('text', '').strip()]
-            matches = match_words(rows, tokens)
-            if matches:
-                if click:
-                    r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
-                    self.click(int(r['left']) + int(r['width'])//2, int(r['top']) + int(r['height'])//2)
-                return
-            button = navigation_button(screen, phrase)
-            if button:
-                if click:
-                    self.click(*button)
-                return
-            time.sleep(2)
+            screen = self.snap()
+            for scale in (1, 2):
+                # Small Qt labels can merge at native resolution. Re-read the
+                # same frame and convert click coordinates back to guest pixels.
+                source = screen
+                if scale == 2:
+                    source = screen.with_name('ocr.pgm')
+                    with Image.open(screen) as frame:
+                        frame.convert('L').resize((frame.width*2, frame.height*2)).save(source)
+                try:
+                    raw = sp.check_output(
+                        ['tesseract', str(source), 'stdout', '-l', 'eng', '--psm', '11', 'tsv'],
+                        stderr=sp.DEVNULL, text=True, timeout=45,
+                        env={**os.environ, 'OMP_THREAD_LIMIT': '1'})
+                except sp.TimeoutExpired:
+                    print(f'OCR timed out while waiting for {phrase!r}; retrying', flush=True)
+                    break
+                rows = [r for r in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE)
+                        if r.get('text', '').strip()]
+                matches = match_words(rows, tokens)
+                if matches:
+                    if click:
+                        r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
+                        self.click((int(r['left']) + int(r['width'])//2)//scale,
+                                   (int(r['top']) + int(r['height'])//2)//scale)
+                    return
+                if scale == 1:
+                    button = navigation_button(screen, phrase)
+                    if button:
+                        if click:
+                            self.click(*button)
+                        return
+            time.sleep(1)
         raise TimeoutError(phrase)
 
     def click(self, x, y):
@@ -292,13 +300,21 @@ def test(iso, evidence, fw, target, accel, online=False):
                 raise TimeoutError('Live desktop / installer launcher')
             for _ in range(3):  # welcome, location, keyboard
                 c.find('Next', click=True)
+            # GNOME overview can consume the first click to focus Calamares.
+            # Only advance again if the keyboard page is positively identified.
+            try:
+                c.find('Choose a desktop', timeout=8)
+            except TimeoutError:
+                c.find('Keyboard model', timeout=10)
+                c.find('Next', click=True)
+                c.find('Choose a desktop')
             c.find('KDE Plasma' if target == 'kde' else 'GNOME', click=True)
             if online:
                 # Tab through the application checkboxes to scroll them into view.
                 for _ in range(4):
                     c.key('tab')
                     try:
-                        c.find('VLC', timeout=3, click=True)
+                        c.find('VLC', timeout=6, click=True)
                         break
                     except TimeoutError:
                         continue

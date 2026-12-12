@@ -3,6 +3,10 @@ name: Build PaworaOS installer ISOs
 on:
   workflow_dispatch:
     inputs:
+      smoke_only:
+        description: 'Run only GNOME offline and KDE online UEFI smoke checks'
+        type: boolean
+        default: false
       iso_run:
         description: 'Optional same-branch build run ID to retest existing ISOs'
         type: string
@@ -136,14 +140,10 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        firmware: [bios, uefi]
-        edition: [gnome, kde]
-        target: [gnome, kde]
-        mode: [offline]
-        include:
-          - { firmware: uefi, edition: gnome, target: gnome, mode: online }
-          - { firmware: uefi, edition: kde, target: kde, mode: online }
+      matrix: >-
+        ${{ fromJSON(inputs.smoke_only &&
+          '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}' ||
+          '{"firmware":["bios","uefi"],"edition":["gnome","kde"],"target":["gnome","kde"],"mode":["offline"],"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"online"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}') }}
     steps:
       - uses: actions/checkout@v4
         with:
