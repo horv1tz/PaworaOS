@@ -39,6 +39,10 @@ def match_words(rows, tokens):
         words = [re.sub(r'^\W+|\W+$', '', row['text'].casefold()) for row in line]
         if any(words[i:i+2] == ['installation', 'failed'] for i in range(len(words))):
             raise RuntimeError('Calamares reported installation failure')
+        # The lowercase package name is commonly read as 'vic'. The
+        # installed package itself is verified by pacman after reboot.
+        if tokens == ['vlc']:
+            words = ['vlc' if word == 'vic' else word for word in words]
         matches.extend(row for i, row in enumerate(line) if words[i:i+len(tokens)] == tokens)
     return matches
 
@@ -183,6 +187,10 @@ class Console:
                 rows = [r for r in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE)
                         if r.get('text', '').strip()]
                 matches = match_words(rows, tokens)
+                if phrase == 'Install' and click:
+                    # Sidebar and explanatory text can also say Install.
+                    # Only click the enabled navigation control.
+                    matches = []
                 if matches:
                     if click:
                         r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
@@ -326,7 +334,10 @@ def test(iso, evidence, fw, target, accel, online=False):
             for _ in range(3): c.key('tab')  # login and hostname are populated by Calamares
             c.type(password); c.key('tab'); c.type(password); c.find('Next', click=True)
             c.find('Installation plan'); c.find('vlc' if online else 'Nothing'); c.snap(evidence/'review.png')
-            c.find('Next', click=True); c.find('Install', click=True); c.find('Install Now', click=True)
+            c.find('Next', click=True)
+            c.find('Install', click=True)
+            c.snap(evidence/'confirmation.png')
+            c.find('Install Now', click=True)
             c.find('All done', timeout=1500); c.snap(evidence/'installed.png')
         if other_disk is not None:
             with other_disk.open('rb') as disk:
