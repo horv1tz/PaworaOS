@@ -60,7 +60,7 @@ for desktop in gnome kde; do
     actual=$(sha256sum < "$tmp/target.sfs")
     [[ $expected == "${actual%% *}  target-$desktop.sfs" ]]
     icon=usr/share/icons/hicolor/256x256/apps/paworaos.png
-    orbit=usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png
+    orbit=usr/share/wallpapers/PaworaOS-09-Dawn/contents/images/2560x1440.png
     bios=usr/lib/grub/i386-pc/modinfo.sh
     unsquashfs -cat "$tmp/target.sfs" boot/initramfs-linux.img > "$tmp/initramfs"
     check_splash
@@ -81,7 +81,7 @@ for desktop in gnome kde; do
         unsquashfs -cat "$tmp/target.sfs" etc/sddm.conf.d/10-paworaos-theme.conf > "$tmp/login-settings"
         grep -Fxq 'Current=breeze' "$tmp/login-settings"
         unsquashfs -cat "$tmp/target.sfs" usr/share/sddm/themes/breeze/theme.conf.user > "$tmp/login-settings"
-        grep -Fq 'background=/usr/share/wallpapers/PaworaOS-01-Orbit/' "$tmp/login-settings"
+        grep -Fq 'background=/usr/share/wallpapers/PaworaOS-09-Dawn/' "$tmp/login-settings"
     fi
     unsquashfs -cat "$tmp/target.sfs" usr/share/paworaos/os-release > "$tmp/target-os-release"
     grep -Fxq 'ID=paworaos' "$tmp/target-os-release"

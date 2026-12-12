@@ -60,7 +60,7 @@ def navigation_button(path, phrase):
     for y in range(area.height - 1, 0, -3):
         for x in range(area.width - 1, 0, -6):
             colour = pixels[x, y]
-            if colour not in ((142, 227, 205), (173, 241, 224)):
+            if colour not in ((191, 166, 255), (213, 197, 255), (142, 227, 205), (173, 241, 224)):
                 continue
             x0 = x1 = x
             while x0 and pixels[x0 - 1, y] == colour:

@@ -6,19 +6,19 @@ windowSize: 920px,620px
 windowPlacement: center
 welcomeExpandingLogo: false
 strings:
-  productName: PaworaOS
-  shortProductName: PaworaOS
+  productName: Pawora OS
+  shortProductName: Pawora OS
   version: Rolling
   shortVersion: Rolling
-  versionedName: PaworaOS Rolling
-  shortVersionedName: PaworaOS
+  versionedName: Pawora OS Rolling
+  shortVersionedName: Pawora OS
   bootloaderEntryName: PaworaOS
 images:
   productIcon: paworaos.png
   productLogo: paworaos.png
   productWelcome: welcome.svg
 style:
-  SidebarBackground: '#15252f'
-  SidebarText: '#dae8ed'
-  SidebarBackgroundCurrent: '#8ee3cd'
-  SidebarTextCurrent: '#102b25'
+  SidebarBackground: '#191727'
+  SidebarText: '#F9F8FF'
+  SidebarBackgroundCurrent: '#BFA6FF'
+  SidebarTextCurrent: '#191727'

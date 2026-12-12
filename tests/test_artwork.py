@@ -64,14 +64,31 @@ class ArtworkTests(unittest.TestCase):
             self.assertIn('[org.gnome.login-screen]', gnome)
             self.assertIn("logo='/usr/share/icons/hicolor/256x256/apps/paworaos.png'", gnome)
 
+            self.assertIn("color-scheme='prefer-dark'", gnome)
+            self.assertIn("accent-color='purple'", gnome)
+            originals = list((ROOT / 'assets/Pawora-OS-Wallpapers/Dawn').glob('*.png'))
+            self.assertEqual(len(originals), 10)
+            for original in originals:
+                path = target / 'usr/share/wallpapers' / ('PaworaOS-' + original.stem)
+                installed = path / 'contents/images/2560x1440.png'
+                self.assertEqual(installed.read_bytes(), original.read_bytes())
+
             kde_root = base / 'kde-root'
             kde_root.mkdir()
             subprocess.run([
                 sys.executable, str(ROOT / 'scripts/install-artwork.py'), str(kde_root),
                 'kde', '--component', 'settings',
             ], check=True)
+            schemes = kde_root / 'usr/share/color-schemes'
+            self.assertEqual(len(list(schemes.glob('Pawora*.colors'))), 8)
+            defaults = (kde_root / 'etc/xdg/kdeglobals').read_text()
+            self.assertIn('ColorScheme=PaworaDawnDark', defaults)
+            self.assertIn('DecorationFocus=191,166,255', defaults)
+            layout = next((kde_root / 'usr/share/plasma').rglob('*.js')).read_text()
+            self.assertIn('pawora-paw', layout)
+            self.assertNotIn('calamares', layout)
             sddm = (kde_root / 'usr/share/sddm/themes/breeze/theme.conf.user').read_text()
-            self.assertIn('background=/usr/share/wallpapers/PaworaOS-01-Orbit/', sddm)
+            self.assertIn('background=/usr/share/wallpapers/PaworaOS-09-Dawn/', sddm)
             selector = (kde_root / 'etc/sddm.conf.d/10-paworaos-theme.conf').read_text()
             self.assertEqual(selector, '[Theme]\nCurrent=breeze\n')
 

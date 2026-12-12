@@ -153,7 +153,7 @@ def main():
             subprocess.run([sys.executable, ROOT / 'scripts/generate-desktop-previews.py', fixture], check=True)
             # Keep slideshow backgrounds in the disposable fixture, not /usr/share.
             (fixture / 'show.qml').write_text((BRANDING / 'show.qml').read_text(encoding='utf-8').replace(
-                '"file:///usr/share/wallpapers/PaworaOS-" + slide.scenes[slide.index][0] + "/contents/images/1920x1080.png"',
+                '"file:///usr/share/wallpapers/PaworaOS-" + slide.scenes[slide.index][0] + "/contents/images/2560x1440.png"',
                 '"gnome.jpg"'), encoding='utf-8')
             check(app, fixture, store, args.screenshots)
     except Exception as error:

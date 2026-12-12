@@ -1,0 +1,66 @@
+{
+  "Dawn": {
+    "dark": {
+      "background": "#191727",
+      "surface": "#302F40",
+      "text": "#F9F8FF",
+      "accent": "#BFA6FF",
+      "onAccent": "#191727"
+    },
+    "light": {
+      "background": "#F6F2FF",
+      "surface": "#FFFFFF",
+      "text": "#191727",
+      "accent": "#6236A6",
+      "onAccent": "#FFFFFF"
+    }
+  },
+  "Forest": {
+    "dark": {
+      "background": "#102621",
+      "surface": "#302F40",
+      "text": "#F9F8FF",
+      "accent": "#72E3BC",
+      "onAccent": "#102621"
+    },
+    "light": {
+      "background": "#EDF9F3",
+      "surface": "#FFFFFF",
+      "text": "#191727",
+      "accent": "#00614C",
+      "onAccent": "#FFFFFF"
+    }
+  },
+  "Canyon": {
+    "dark": {
+      "background": "#291C20",
+      "surface": "#302F40",
+      "text": "#F9F8FF",
+      "accent": "#FFAD77",
+      "onAccent": "#291C20"
+    },
+    "light": {
+      "background": "#FFF4EA",
+      "surface": "#FFFFFF",
+      "text": "#191727",
+      "accent": "#973908",
+      "onAccent": "#FFFFFF"
+    }
+  },
+  "Ocean": {
+    "dark": {
+      "background": "#102336",
+      "surface": "#302F40",
+      "text": "#F9F8FF",
+      "accent": "#85D7FF",
+      "onAccent": "#102336"
+    },
+    "light": {
+      "background": "#EDF7FF",
+      "surface": "#FFFFFF",
+      "text": "#191727",
+      "accent": "#115887",
+      "onAccent": "#FFFFFF"
+    }
+  }
+}

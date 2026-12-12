@@ -1,8 +1,12 @@
-# PaworaOS Orbit splash: branded artwork and an indeterminate progress bar.
+# Pawora OS Dawn splash: branded artwork and an indeterminate progress bar.
 background_image = Image("background.png");
-background_image = background_image.Scale(Window.GetWidth(), Window.GetHeight());
+scale = Window.GetWidth() / background_image.GetWidth();
+if (Window.GetHeight() / background_image.GetHeight() > scale)
+    scale = Window.GetHeight() / background_image.GetHeight();
+background_image = background_image.Scale(background_image.GetWidth() * scale, background_image.GetHeight() * scale);
 background = Sprite(background_image);
-background.SetPosition(Window.GetX(), Window.GetY(), 0);
+background.SetPosition(Window.GetX() + (Window.GetWidth() - background_image.GetWidth()) * 0.8,
+                       Window.GetY() + (Window.GetHeight() - background_image.GetHeight()) / 2, 0);
 
 logo_image = Image("logo.png");
 logo = Sprite(logo_image);

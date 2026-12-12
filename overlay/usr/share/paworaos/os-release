@@ -1,5 +1,5 @@
-NAME="PaworaOS"
-PRETTY_NAME="PaworaOS Rolling"
+NAME="Pawora OS"
+PRETTY_NAME="Pawora OS Rolling"
 ID=paworaos
 ID_LIKE=arch
 BUILD_ID=rolling

@@ -56,14 +56,18 @@ for flavor in gnome kde; do
         cmp "$image" "$root$wall"
         if [[ $flavor == gnome ]]; then grep -Fq "$wall" "$root/usr/share/gnome-background-properties/paworaos.xml"; fi
     done
+    for image in "$pack"/Dawn/*.png; do
+        file=${image##*/}
+        cmp "$image" "$root/usr/share/wallpapers/PaworaOS-${file%.*}/contents/images/2560x1440.png"
+    done
     if [[ $flavor == kde ]]; then
         grep -Fxq 'LookAndFeelPackage=org.pawora.desktop' "$root/etc/xdg/kdeglobals"
-        grep -Fxq 'Image=PaworaOS-01-Orbit' "$root/usr/share/plasma/look-and-feel/org.pawora.desktop/contents/defaults"
+        grep -Fxq 'Image=PaworaOS-09-Dawn' "$root/usr/share/plasma/look-and-feel/org.pawora.desktop/contents/defaults"
         grep -Fxq 'Current=breeze' "$root/etc/sddm.conf.d/10-paworaos-theme.conf"
-        grep -Fq 'background=/usr/share/wallpapers/PaworaOS-01-Orbit/' "$root/usr/share/sddm/themes/breeze/theme.conf.user"
+        grep -Fq 'background=/usr/share/wallpapers/PaworaOS-09-Dawn/' "$root/usr/share/sddm/themes/breeze/theme.conf.user"
     else
         for key in picture-uri picture-uri-dark; do
-            grep -Fxq "$key='file:///usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png'" "$root/usr/share/glib-2.0/schemas/99_paworaos.gschema.override"
+            grep -Fxq "$key='file:///usr/share/wallpapers/PaworaOS-09-Dawn/contents/images/2560x1440.png'" "$root/usr/share/glib-2.0/schemas/99_paworaos.gschema.override"
         done
         grep -Fxq "logo='/usr/share/icons/hicolor/256x256/apps/paworaos.png'" "$root/usr/share/glib-2.0/schemas/99_paworaos.gschema.override"
     fi

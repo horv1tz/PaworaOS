@@ -9,8 +9,10 @@ from PIL import Image, ImageDraw, ImageOps
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 BRAND = ('01-Orbit', '02-Moonrise', '03-Paw-Trail', '04-Fox', '05-Lavender-Waves')
-DEFAULT = '01-Orbit'
+DEFAULT = '09-Dawn'
 WALLPAPERS = ASSETS / 'Pawora-OS-Wallpapers'
+DAWN = WALLPAPERS / 'Dawn'
+PALETTES = json.loads((DAWN / 'Palettes.json').read_text(encoding='utf-8'))
 BOOT = ASSETS.parent / 'boot-artwork'
 
 
@@ -27,14 +29,15 @@ def metadata(path, kind, key, name):
 
 def wallpapers():
     photos = json.loads((WALLPAPERS / 'nature-sources.json').read_text(encoding='utf-8'))
-    images = [WALLPAPERS / 'Brand' / (stem + '.png') for stem in BRAND]
+    images = sorted(DAWN.glob('*.png')) + [WALLPAPERS / 'Brand' / (stem + '.png') for stem in BRAND]
     images.extend(WALLPAPERS / 'Nature' / (photo['name'] + '.jpg') for photo in photos)
     for image in images:
         stem = image.stem
         key = 'PaworaOS-' + stem
-        name = 'PaworaOS — ' + stem.split('-', 1)[1].replace('-', ' ')
+        name = ('Pawora OS · Pixel Art — ' if image.parent == DAWN else 'Pawora OS — ') + stem.split('-', 1)[1].replace('-', ' ')
         folder = Path('usr/share/wallpapers') / key
-        path = folder / 'contents/images' / ('1920x1080' + image.suffix)
+        resolution = '2560x1440' if image.parent == DAWN else '1920x1080'
+        path = folder / 'contents/images' / (resolution + image.suffix)
         yield image, key, name, folder, path
 
 
@@ -47,10 +50,10 @@ def scaled_logo(max_size):
 
 
 def boot_background(size):
-    with Image.open(WALLPAPERS / f'Brand/{DEFAULT}.png') as source:
-        background = ImageOps.fit(source.convert('RGB'), size, method=Image.Resampling.LANCZOS)
-    # Keep menu entries and the splash logo readable without losing the Orbit art.
-    return Image.blend(background, Image.new('RGB', size, '#100d1b'), 0.78)
+    with Image.open(DAWN / f'{DEFAULT}.png') as source:
+        background = ImageOps.fit(source.convert('RGB'), size, method=Image.Resampling.NEAREST, centering=(0.8, 0.5))
+    # Keep menu entries and the splash logo readable without losing the Dawn scene.
+    return Image.blend(background, Image.new('RGB', size, '#191727'), 0.65)
 
 
 def install_grub_theme(theme):
@@ -59,8 +62,8 @@ def install_grub_theme(theme):
     scaled_logo((240, 180)).save(theme / 'logo.png')
     selection = Image.new('RGBA', (36, 36))
     ImageDraw.Draw(selection).rounded_rectangle(
-        (0, 0, 35, 35), radius=8, fill=(142, 106, 218, 105),
-        outline=(206, 185, 255, 225), width=2)
+        (0, 0, 35, 35), radius=8, fill=(48, 47, 64, 255),
+        outline=(191, 166, 255, 255), width=2)
     slices = {
         'nw': (0, 0, 12, 12), 'n': (12, 0, 24, 12), 'ne': (24, 0, 36, 12),
         'w': (0, 12, 12, 24), 'c': (12, 12, 24, 24), 'e': (24, 12, 36, 24),
@@ -93,18 +96,39 @@ def install_branding(root, grub=False):
         scaled_logo((420, 300)).save(splash / 'logo.png')
         boot_background((1920, 1080)).save(splash / 'background.png', optimize=True)
         track = Image.new('RGBA', (240, 6))
-        ImageDraw.Draw(track).rounded_rectangle((0, 0, 239, 5), radius=3, fill=(228, 215, 255, 55))
+        ImageDraw.Draw(track).rounded_rectangle((0, 0, 239, 5), radius=3, fill=(48, 47, 64, 255))
         track.save(splash / 'progress-track.png')
         indicator = Image.new('RGBA', (64, 6))
-        ImageDraw.Draw(indicator).rounded_rectangle((0, 0, 63, 5), radius=3, fill='#b99af4')
+        ImageDraw.Draw(indicator).rounded_rectangle((0, 0, 63, 5), radius=3, fill='#BFA6FF')
         indicator.save(splash / 'progress-indicator.png')
 
     if grub:
         install_grub_theme(root / 'boot/grub/themes/paworaos')
     shutil.copyfile(WALLPAPERS / 'CREDITS.txt', output(root, 'usr/share/doc/pawora-wallpapers/CREDITS.txt'))
+    shutil.copyfile(DAWN / 'Palettes.json', output(root, 'usr/share/paworaos/Palettes.json'))
     for image, key, name, folder, path in wallpapers():
         shutil.copyfile(image, output(root, path))
         metadata(root / folder / 'metadata.json', 'Wallpaper/Images', key, name)
+
+
+def plasma_schemes(root):
+    for name, modes in PALETTES.items():
+        for mode, colors in modes.items():
+            def rgb(key):
+                return ','.join(str(v) for v in bytes.fromhex(colors[key][1:]))
+            title = f'Pawora {name} {mode.title()}'
+            sections = [f'[General]\nName={title}\nColorScheme={title.replace(" ", "")}']
+            for group in ('Window', 'View', 'Button', 'Selection', 'Tooltip', 'Complementary', 'Header'):
+                bg, fg = ('accent', 'onAccent') if group == 'Selection' else (
+                    'background' if group in ('Window', 'Header') else 'surface', 'text')
+                sections.append(f'[Colors:{group}]\nBackgroundNormal={rgb(bg)}\n'
+                                f'BackgroundAlternate={rgb(bg if group == "Selection" else "surface")}\n'
+                                f'ForegroundNormal={rgb(fg)}\nForegroundActive={rgb(fg)}\n'
+                                f'ForegroundLink={rgb("accent" if group != "Selection" else fg)}\n'
+                                f'DecorationFocus={rgb("accent")}\nDecorationHover={rgb("accent")}')
+            sections.append(f'[WM]\nactiveBackground={rgb("background")}\nactiveForeground={rgb("text")}\n'
+                            f'inactiveBackground={rgb("surface")}\ninactiveForeground={rgb("text")}')
+            yield title.replace(' ', ''), '\n\n'.join(sections) + '\n'
 
 
 def install_settings(root, desktop):
@@ -118,21 +142,28 @@ def install_settings(root, desktop):
         ET.indent(catalog)
         ET.ElementTree(catalog).write(output(root, 'usr/share/gnome-background-properties/paworaos.xml'),
                                       encoding='utf-8', xml_declaration=True)
-        uri = f'file:///usr/share/wallpapers/{default_key}/contents/images/1920x1080.png'
+        uri = f'file:///usr/share/wallpapers/{default_key}/contents/images/2560x1440.png'
         output(root, 'usr/share/glib-2.0/schemas/99_paworaos.gschema.override').write_text(
+            "[org.gnome.desktop.interface]\ncolor-scheme='prefer-dark'\naccent-color='purple'\n"
             f"[org.gnome.desktop.background]\npicture-uri='{uri}'\npicture-uri-dark='{uri}'\n"
             "[org.gnome.login-screen]\n"
             "logo='/usr/share/icons/hicolor/256x256/apps/paworaos.png'\n", encoding='utf-8')
     else:
+        for key, scheme in plasma_schemes(root):
+            output(root, f'usr/share/color-schemes/{key}.colors').write_text(scheme, encoding='utf-8')
+            if key == 'PaworaDawnDark':
+                default_scheme = scheme.replace('Name=Pawora Dawn Dark', 'font=Noto Sans,10,-1,5,50,0,0,0,0,0')
         # A Plasma 6 look-and-feel package inherits missing components from Breeze.
         theme = 'org.pawora.desktop'
         folder = Path('usr/share/plasma/look-and-feel') / theme
+        if not (root / folder / 'contents/layouts/org.kde.plasma.desktop-layout.js').exists():
+            shutil.copyfile(BOOT / 'plasma-layout.js', output(root, folder / 'contents/layouts/org.kde.plasma.desktop-layout.js'))
         metadata(output(root, folder / 'metadata.json'), 'Plasma/LookAndFeel', theme, 'PaworaOS')
         output(root, folder / 'contents/defaults').write_text(f'[Wallpaper]\nImage={default_key}\n', encoding='utf-8')
-        output(root, 'etc/xdg/kdeglobals').write_text(f'[KDE]\nLookAndFeelPackage={theme}\n', encoding='utf-8')
-        wallpaper = f'/usr/share/wallpapers/{default_key}/contents/images/1920x1080.png'
+        output(root, 'etc/xdg/kdeglobals').write_text(default_scheme + f'\n[KDE]\nLookAndFeelPackage={theme}\n', encoding='utf-8')
+        wallpaper = f'/usr/share/wallpapers/{default_key}/contents/images/2560x1440.png'
         output(root, 'usr/share/sddm/themes/breeze/theme.conf.user').write_text(
-            f'[General]\nbackground={wallpaper}\ntype=image\ncolor=#100d1b\n', encoding='utf-8')
+            f'[General]\nbackground={wallpaper}\ntype=image\ncolor=#191727\n', encoding='utf-8')
         output(root, 'etc/sddm.conf.d/10-paworaos-theme.conf').write_text(
             '[Theme]\nCurrent=breeze\n', encoding='utf-8')
 

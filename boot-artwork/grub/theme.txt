@@ -1,9 +1,9 @@
-# PaworaOS Orbit. Keep keyboard navigation, recovery entries, editor and console.
+# Pawora OS Dawn. Keep keyboard navigation, recovery entries, editor and console.
 title-text: ""
 title-color: "#f6efff"
 desktop-image: "orbit.png"
 desktop-image-scale-method: "crop"
-desktop-color: "#100d1b"
+desktop-color: "#191727"
 terminal-font: "Unicode 16"
 
 + image {
@@ -17,8 +17,8 @@ terminal-font: "Unicode 16"
 + label {
     left = 8%
     top = 25%
-    color = "#c7b5ed"
-    text = "Arch Linux base  /  Rolling release"
+    color = "#BFA6FF"
+    text = "A new dawn for your paws"
 }
 
 + boot_menu {

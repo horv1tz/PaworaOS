@@ -1,7 +1,7 @@
 /* Native Qt Widgets used by Calamares. Other controls keep the desktop palette. */
 QWidget#sidebarApp {
-    background-color: #15252f;
-    border-right: 1px solid #2e4653;
+    background-color: #191727;
+    border-right: 1px solid #302F40;
 }
 
 QLabel#logoApp {
@@ -13,7 +13,7 @@ QPushButton#view-button-cancel,
 QPushButton#view-button-next {
     min-height: 24px;
     padding: 4px 12px;
-    border-radius: 7px;
+    border-radius: 8px;
 }
 
 QPushButton#view-button-back,
@@ -25,18 +25,18 @@ QPushButton#view-button-cancel {
 
 QPushButton#view-button-back:hover,
 QPushButton#view-button-cancel:hover {
-    border-color: #218570;
+    border-color: #8966CB;
 }
 
 QPushButton#view-button-next {
-    color: #102b25;
-    background-color: #8ee3cd;
-    border: 1px solid #418f80;
+    color: #191727;
+    background-color: #BFA6FF;
+    border: 1px solid #9673DC;
     font-weight: bold;
 }
 
-QPushButton#view-button-next:hover { background-color: #adf1e0; }
-QPushButton#view-button-next:pressed { background-color: #6bc7b1; }
+QPushButton#view-button-next:hover { background-color: #D5C5FF; }
+QPushButton#view-button-next:pressed { background-color: #AA8DE8; }
 
 QPushButton#view-button-back:disabled,
 QPushButton#view-button-cancel:disabled,
@@ -49,7 +49,7 @@ QPushButton#view-button-next:disabled {
 QPushButton#view-button-back:focus,
 QPushButton#view-button-cancel:focus,
 QPushButton#view-button-next:focus {
-    border: 2px solid #166754;
+    border: 2px solid #7955B8;
     padding: 3px 11px;
 }
 
@@ -63,5 +63,16 @@ QProgressBar#exec-progress {
 
 QProgressBar#exec-progress::chunk {
     border-radius: 4px;
-    background-color: #65bda7;
+    background-color: #BFA6FF;
 }
+
+QLineEdit, QComboBox, QListView, QTreeView, QTableView, QTextEdit {
+    border: 1px solid palette(mid);
+    border-radius: 8px;
+    background: palette(base);
+    color: palette(text);
+    selection-background-color: #BFA6FF;
+    selection-color: #191727;
+}
+QLineEdit, QComboBox { padding: 4px 8px; }
+QLineEdit:focus, QComboBox:focus, QAbstractItemView:focus { border: 2px solid #9673DC; }

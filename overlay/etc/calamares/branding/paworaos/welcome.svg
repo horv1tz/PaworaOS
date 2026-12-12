@@ -1,22 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="420" height="144" viewBox="0 0 420 144">
-  <title>PaworaOS</title>
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#13212d"/>
-      <stop offset="1" stop-color="#23574f"/>
-    </linearGradient>
-    <clipPath id="panel"><rect width="420" height="144" rx="14"/></clipPath>
-  </defs>
-  <g clip-path="url(#panel)">
-    <rect width="420" height="144" fill="url(#sky)"/>
-    <circle cx="343" cy="72" r="34" fill="#8ee3cd" opacity=".15"/>
-    <circle cx="343" cy="72" r="22" fill="#8ee3cd"/>
-    <ellipse cx="343" cy="72" rx="56" ry="15" transform="rotate(-27 343 72)" fill="none" stroke="#d7f8ec" stroke-width="1.5"/>
-    <circle cx="391" cy="46" r="3" fill="#e6fff7"/>
-    <circle cx="282" cy="43" r="2" fill="#e6fff7" opacity=".65"/>
-    <circle cx="397" cy="93" r="2" fill="#e6fff7" opacity=".5"/>
-    <path d="M0 130 C119 105 165 147 275 132 S373 106 420 123 V144 H0Z" fill="#8ee3cd" opacity=".18"/>
-    <text x="28" y="87" fill="#f2fffc" font-family="sans-serif" font-size="42" font-weight="bold">PaworaOS</text>
-    <path d="M30 101h42" stroke="#8ee3cd" stroke-width="3" stroke-linecap="round"/>
+  <title>Pawora OS · A new dawn for your paws</title>
+  <rect width="420" height="144" rx="12" fill="#191727"/>
+  <path fill="#302F40" d="M0 110h22v-8h24v10h28v9h16v9h156v-8h27v-12h14v-9h22V90h15V80h19V69h15v9h11v10h12v10h19v9h20v25q0 12-12 12H12q-12 0-12-12z"/>
+  <g fill="#BFA6FF" transform="translate(30 34) scale(.9)">
+    <ellipse cx="10" cy="27" rx="7" ry="10" transform="rotate(-23 10 27)"/>
+    <ellipse cx="23" cy="15" rx="7" ry="10"/>
+    <ellipse cx="41" cy="15" rx="7" ry="10"/>
+    <ellipse cx="54" cy="27" rx="7" ry="10" transform="rotate(23 54 27)"/>
+    <path d="M32 29C23 29 11 43 12 51Q13 61 24 58Q32 55 40 58Q51 61 52 51C53 43 41 29 32 29"/>
   </g>
+  <g font-family="Noto Sans, sans-serif">
+    <text x="109" y="69" fill="#F9F8FF" font-size="33" font-weight="bold">Pawora OS</text>
+    <text x="110" y="96" fill="#BFA6FF" font-size="15">A new dawn for your paws</text>
+  </g>
+  <path fill="#BFA6FF" d="M364 22h3v6h6v3h-6v6h-3v-6h-6v-3h6zM326 47h4v4h-4zM388 54h4v4h-4z"/>
 </svg>

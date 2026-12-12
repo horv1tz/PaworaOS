@@ -22,7 +22,7 @@ class OcrTests(unittest.TestCase):
         vm = load_vm_module()
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / 'screen.png'
-            for colour in ('#8ee3cd', '#adf1e0'):
+            for colour in ('#BFA6FF', '#D5C5FF', '#8ee3cd', '#adf1e0'):
                 frame = Image.new('RGB', (800, 600), 'white')
                 ImageDraw.Draw(frame).rectangle((600, 500, 679, 539), fill=colour)
                 frame.save(path)
