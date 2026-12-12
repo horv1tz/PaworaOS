@@ -43,6 +43,53 @@ def match_words(rows, tokens):
     return matches
 
 
+def navigation_button(path, phrase):
+    """Read the enabled Calamares button alone when sparse OCR loses its label."""
+    if phrase not in ('Next', 'Install'):
+        return None
+    with Image.open(path) as frame:
+        left, top = frame.width // 2, frame.height // 2
+        area = frame.crop((left, top, frame.width, frame.height)).convert('RGB')
+    # Normal and hovered backgrounds from stylesheet.qss. Colour locates
+    # candidates only. Require an exact label before allowing a click.
+    pixels = area.load()
+    for y in range(area.height - 1, 0, -3):
+        for x in range(area.width - 1, 0, -6):
+            colour = pixels[x, y]
+            if colour not in ((142, 227, 205), (173, 241, 224)):
+                continue
+            x0 = x1 = x
+            while x0 and pixels[x0 - 1, y] == colour:
+                x0 -= 1
+            while x1 + 1 < area.width and pixels[x1 + 1, y] == colour:
+                x1 += 1
+            if x1 - x0 < 35:
+                continue
+            anchor = x0 + 4
+            y0 = y1 = y
+            while y0 and pixels[anchor, y0 - 1] == colour:
+                y0 -= 1
+            while y1 + 1 < area.height and pixels[anchor, y1 + 1] == colour:
+                y1 += 1
+            w, h = x1 - x0 + 1, y1 - y0 + 1
+            if h < 20 or not 1.2 < w / h < 6:
+                continue
+            label = area.crop((x0+2, y0+2, x1-1, y1-1)).convert('L')
+            label = label.resize((label.width*3, label.height*3)).point(lambda v: 255 if v > 135 else 0)
+            buf = io.BytesIO()
+            label.save(buf, 'PNG')
+            try:
+                result = sp.check_output(['tesseract', 'stdin', 'stdout', '-l', 'eng', '--psm', '7'],
+                                         input=buf.getvalue(), stderr=sp.DEVNULL, timeout=5,
+                                         env={**os.environ, 'OMP_THREAD_LIMIT': '1'})
+            except sp.TimeoutExpired:
+                return None
+            if result.strip().lower() == phrase.lower().encode():
+                return left + (x0+x1)//2, top + (y0+y1)//2
+            return None
+    return None
+
+
 class Console:
     def __init__(self, path, process, work):
         self.work = work
@@ -119,8 +166,9 @@ class Console:
             try:
                 # All expected installer labels are English. Single-language OCR
                 # and one OpenMP worker avoid long stalls on loaded CI runners.
+                screen = self.snap()
                 raw = sp.check_output(
-                    ['tesseract', str(self.snap()), 'stdout', '-l', 'eng', '--psm', '11', 'tsv'],
+                    ['tesseract', str(screen), 'stdout', '-l', 'eng', '--psm', '11', 'tsv'],
                     stderr=sp.DEVNULL, text=True, timeout=45,
                     env={**os.environ, 'OMP_THREAD_LIMIT': '1'})
             except sp.TimeoutExpired:
@@ -133,6 +181,11 @@ class Console:
                 if click:
                     r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
                     self.click(int(r['left']) + int(r['width'])//2, int(r['top']) + int(r['height'])//2)
+                return
+            button = navigation_button(screen, phrase)
+            if button:
+                if click:
+                    self.click(*button)
                 return
             time.sleep(2)
         raise TimeoutError(phrase)
@@ -224,7 +277,12 @@ def test(iso, evidence, fw, target, accel, online=False):
         with boot(work, fw, evidence, iso, other_disk, accel=accel, online=online) as c:
             # Both live shells expose their command runner with Alt+F2.
             for _ in range(12):
-                time.sleep(12); c.key('alt','f2'); time.sleep(1)
+                time.sleep(12)
+                if _ == 0:
+                    # Dismiss GNOME's initial overview before launching.
+                    c.key('esc')
+                    time.sleep(1)
+                c.key('alt','f2'); time.sleep(1)
                 c.type('pkexec /usr/local/lib/pawora-launch'); c.key('ret')
                 try:
                     c.find('Next', timeout=18); break

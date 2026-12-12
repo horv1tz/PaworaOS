@@ -77,3 +77,7 @@ Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, an
 Use a test PC with one blank disk and a bootable USB prepared as described in the [installation guide](INSTALL.md). Check the live session, graphics, audio, and networking. Before installing, verify that the Calamares summary shows the model and size of the intended disk, not the USB drive. Install offline, remove the USB drive, and check that the PC boots from disk and signs in to the selected desktop. Test refusals for partitioned disks in a VM, not on drives with real data.
 
 In a bug report, include the edition, workflow run or commit, target desktop, network state, firmware mode, and first failing step. Include the PC model and how you wrote the USB image, or the hypervisor if you used a VM. Distinguish an ISO inspection failure from an installer or first-boot failure. Include the exact error message or a screenshot.
+
+### Retesting the same images
+
+After a test harness fix, dispatch Build PaworaOS installer ISOs on the same branch with the previous manual build ID in `iso_run`. Both ISO artifacts must still be available. Record the original build commit and the separate test run. Leave the field empty to build fresh images whenever image inputs change.

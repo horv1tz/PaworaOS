@@ -17,6 +17,20 @@ def load_vm_module():
 
 
 class OcrTests(unittest.TestCase):
+    def test_button_requires_exact_label(self):
+        from PIL import Image, ImageDraw
+        vm = load_vm_module()
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / 'screen.png'
+            for colour in ('#8ee3cd', '#adf1e0'):
+                frame = Image.new('RGB', (800, 600), 'white')
+                ImageDraw.Draw(frame).rectangle((600, 500, 679, 539), fill=colour)
+                frame.save(path)
+                with patch.object(vm.sp, 'check_output', return_value=b'Next\n'):
+                    self.assertEqual(vm.navigation_button(path, 'Next'), (639, 519))
+                    self.assertIsNone(vm.navigation_button(path, 'Install'))
+                    self.assertIsNone(vm.navigation_button(path, 'Install Now'))
+
     def test_transient_ocr_timeout_is_retried(self):
         vm = load_vm_module()
         console = vm.Console.__new__(vm.Console)

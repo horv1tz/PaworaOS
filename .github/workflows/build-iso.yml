@@ -2,14 +2,21 @@ name: Build PaworaOS installer ISOs
 
 on:
   workflow_dispatch:
+    inputs:
+      iso_run:
+        description: 'Optional same-branch build run ID to retest existing ISOs'
+        type: string
+        required: false
   push:
     tags: ['v*']
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   repository:
+    if: ${{ !inputs.iso_run }}
     name: Build and sign installer packages
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -91,9 +98,40 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  source:
+    needs: iso
+    if: ${{ !cancelled() && (needs.iso.result == 'success' || (inputs.iso_run && needs.iso.result == 'skipped')) }}
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+      attempt: ${{ steps.select.outputs.attempt }}
+    steps:
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIOR_RUN: ${{ inputs.iso_run }}
+        run: |
+          set -euo pipefail
+          run=$GITHUB_RUN_ID
+          attempt=$GITHUB_RUN_ATTEMPT
+          if [[ -n $PRIOR_RUN ]]; then
+            [[ $PRIOR_RUN =~ ^[0-9]+$ ]]
+            run=$PRIOR_RUN
+            meta=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
+            jq -e --arg branch "$GITHUB_REF_NAME" --arg repo "$GITHUB_REPOSITORY" '
+              .head_repository.full_name == $repo and .head_branch == $branch and
+              .event == "workflow_dispatch" and .path == ".github/workflows/build-iso.yml"
+            ' <<< "$meta" >/dev/null
+            attempt=$(jq -r .run_attempt <<< "$meta")
+            echo "Testing images built from $(jq -r .head_sha <<< "$meta")" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
+
   vm-install:
     name: ${{ matrix.mode }} first boot (${{ matrix.firmware }}, ${{ matrix.edition }} → ${{ matrix.target }})
-    needs: iso
+    needs: source
+    if: ${{ !cancelled() && needs.source.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -118,7 +156,9 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - uses: actions/download-artifact@v4
         with:
-          name: paworaos-${{ matrix.edition }}-x86_64-${{ github.run_id }}-${{ github.run_attempt }}
+          name: paworaos-${{ matrix.edition }}-x86_64-${{ needs.source.outputs.run }}-${{ needs.source.outputs.attempt }}
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.source.outputs.run }}
           path: image
       - name: Exercise the graphical installer, then boot without installation media
         run: |
