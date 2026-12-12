@@ -344,6 +344,9 @@ def test(iso, evidence, fw, target, accel, online=False):
                 if file_digest(disk, 'sha256').digest() != checksum:
                     raise RuntimeError('The installer modified the non-target disk')
         # New QEMU process: target disk and NVRAM only.
+        if accel == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
+            print('KVM unavailable after setup. Using TCG for the installed system.', flush=True)
+            accel = 'tcg'
         with boot(work, fw, evidence, accel=accel) as c:
             for _ in range(18):
                 time.sleep(6); c.key('ctrl','alt','f3')
