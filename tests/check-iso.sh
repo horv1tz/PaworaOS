@@ -46,6 +46,9 @@ for desktop in gnome kde; do
     esac
     # Reuse the temporary file so verification needs space for only one target at a time.
     unsquashfs -cat "$tmp/live.sfs" "usr/share/paworaos/target-$desktop.sfs" > "$tmp/target.sfs"
+    expected=$(unsquashfs -cat "$tmp/live.sfs" "usr/share/paworaos/target-$desktop.sfs.sha256")
+    actual=$(sha256sum < "$tmp/target.sfs")
+    [[ $expected == "${actual%% *}  target-$desktop.sfs" ]]
     icon=usr/share/icons/hicolor/256x256/apps/paworaos.png
     orbit=usr/share/wallpapers/PaworaOS-01-Orbit/contents/images/1920x1080.png
     bios=usr/lib/grub/i386-pc/modinfo.sh

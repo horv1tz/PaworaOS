@@ -8,6 +8,32 @@ import tempfile
 import unittest
 
 
+class HarnessTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location('vm_install', Path(__file__).with_name('vm-install.py'))
+        cls.vm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.vm)
+
+    def test_phrase_boundaries(self):
+        row = dict(page_num=1, block_num=1, par_num=1, line_num=1, text='PAWORA')
+        end = dict(row, text='VERIFIED')
+        tokens = ['pawora', 'verified']
+        self.assertEqual(self.vm.match_words([row, end], tokens), [row])
+        for key in ('block_num', 'par_num', 'line_num'):
+            self.assertFalse(self.vm.match_words([row, end | {key: 2}], tokens))
+        with self.assertRaises(RuntimeError):
+            self.vm.match_words([row, end, dict(row, text='Installation'), dict(row, text='failed')], tokens)
+
+    def test_repeated_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = self.vm.evidence_directory(Path(tmp))
+            (first / 'failure.png').touch()
+            second = self.vm.evidence_directory(Path(tmp))
+            self.assertFalse(any(second.iterdir()))
+            self.assertTrue((first / 'failure.png').exists())
+
+
 @unittest.skipUnless(os.environ.get('PAWORA_VM_INTEGRATION') == '1',
                      'set PAWORA_VM_INTEGRATION=1 on Linux/WSL to exercise QEMU')
 class VmHostTests(unittest.TestCase):
@@ -52,7 +78,7 @@ class VmHostTests(unittest.TestCase):
         with self.vm.boot(self.work, 'uefi', self.work, accel='tcg') as console:
             disks = self.check_console(console)
             self.assertEqual({disk['file'] for disk in disks}, {
-                str(self.disk), str(self.work / 'vars.fd'), '/usr/share/OVMF/OVMF_CODE_4M.fd',
+                str(self.disk), str(self.work / 'vars.fd'), str(self.vm.OVMF_DIR / 'OVMF_CODE_4M.fd'),
             })
 
 

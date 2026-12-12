@@ -20,6 +20,31 @@ import struct
 from PIL import Image
 
 
+OVMF_DIR = Path(os.environ.get('PAWORA_OVMF_DIR', '/usr/share/OVMF')).resolve()
+
+
+def evidence_directory(path):
+    path.mkdir(parents=True, exist_ok=True)
+    if any(path.iterdir()):
+        return Path(tempfile.mkdtemp(prefix='run-', dir=path))
+    return path
+
+
+def match_words(rows, tokens):
+    # Tesseract restarts line numbers in each paragraph and block.
+    lines = {}
+    for row in rows:
+        key = tuple(row[field] for field in ('page_num', 'block_num', 'par_num', 'line_num'))
+        lines.setdefault(key, []).append(row)
+    matches = []
+    for line in lines.values():
+        words = [re.sub(r'^\W+|\W+$', '', row['text'].casefold()) for row in line]
+        if any(words[i:i+2] == ['installation', 'failed'] for i in range(len(words))):
+            raise RuntimeError('Calamares reported installation failure')
+        matches.extend(row for i, row in enumerate(line) if words[i:i+len(tokens)] == tokens)
+    return matches
+
+
 class Console:
     def __init__(self, path, process, work):
         self.work = work
@@ -95,15 +120,12 @@ class Console:
         while time.monotonic() < deadline:
             raw = sp.check_output(['tesseract', str(self.snap()), 'stdout', '-l', 'eng+rus', '--psm', '11', 'tsv'], stderr=sp.DEVNULL, text=True, timeout=20)
             rows = [r for r in csv.DictReader(io.StringIO(raw), delimiter='\t', quoting=csv.QUOTE_NONE) if r.get('text', '').strip()]
-            words = [re.sub(r'^\W+|\W+$', '', r['text'].casefold()) for r in rows]
-            matches = [rows[i] for i in range(len(words)) if words[i:i+len(tokens)] == tokens]
+            matches = match_words(rows, tokens)
             if matches:
                 if click:
                     r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
                     self.click(int(r['left']) + int(r['width'])//2, int(r['top']) + int(r['height'])//2)
                 return
-            if 'installation failed' in ' '.join(words):
-                raise RuntimeError('Calamares reported installation failure')
             time.sleep(2)
         raise TimeoutError(phrase)
 
@@ -128,12 +150,14 @@ def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm'):
            '-device', 'qemu-xhci', '-device', 'usb-tablet', '-nic', 'none',
            '-qmp', f'unix:{qemu_path(sock)},server=on,wait=off',
            '-drive', f'if=virtio,format=qcow2,file={qemu_path(work / "disk.qcow2")}']
+    if os.environ.get('PAWORA_QEMU_DATA'):
+        cmd += ['-L', os.environ['PAWORA_QEMU_DATA']]
     if firmware == 'uefi':
-        ovmf = Path('/usr/share/OVMF')
+        ovmf = OVMF_DIR
         nvram = work / 'vars.fd'
         if not nvram.exists():
             shutil.copyfile(ovmf/'OVMF_VARS_4M.fd', nvram)
-        cmd += ['-drive', f'if=pflash,format=raw,unit=0,readonly=on,file={ovmf}/OVMF_CODE_4M.fd',
+        cmd += ['-drive', f'if=pflash,format=raw,unit=0,readonly=on,file={qemu_path(ovmf)}/OVMF_CODE_4M.fd',
                 '-drive', f'if=pflash,format=raw,unit=1,file={qemu_path(nvram)}']
     if other_disk is not None:
         cmd += ['-drive', f'if=virtio,index=1,format=raw,file={qemu_path(other_disk)}']
@@ -144,7 +168,7 @@ def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm'):
                 '-device', 'usb-storage,drive=installmedia,bootindex=1']
     elif iso:
         cmd += ['-boot', 'order=d', '-cdrom', str(iso)]
-    with sp.Popen(cmd) as proc:
+    with sp.Popen(cmd, env={**os.environ, 'TMPDIR': str(work)}) as proc:
         console = None
         try:
             console = Console(sock, proc, work)
@@ -252,5 +276,6 @@ if __name__ == '__main__':
         p.error('run this tester inside Linux or WSL, not with native Windows Python')
     if args.accel == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
         p.error('/dev/kvm is not accessible; pass --accel tcg to run without KVM')
-    args.evidence.mkdir(parents=True, exist_ok=True)
-    test(image, args.evidence.resolve(), args.firmware, args.target, args.accel)
+    evidence = evidence_directory(args.evidence.resolve())
+    print('Screenshots:', evidence, flush=True)
+    test(image, evidence, args.firmware, args.target, args.accel)

@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import io.calamares.core 1.0
-import "SessionInfo.js" as Session
 
 InstallerPage {
     id: page
@@ -15,7 +14,7 @@ InstallerPage {
     function onActivate() {
         desktop = Global.value("paworaInstallKde") ? "KDE Plasma" : "GNOME"
         const selected = Global.value("paworaSelectedDisk")
-        disk = Session.disks[selected] || selected || page.ui("Диск не выбран", "No disk selected")
+        disk = selected || page.ui("Диск не выбран", "No disk selected")
         helper = Global.value("paworaHelper") || "none"
         packages = (Global.value("paworaPackages") || "").trim()
         firmware = Global.value("firmwareType") === "efi" ? "UEFI / GPT" : "BIOS / MBR"
@@ -107,8 +106,8 @@ InstallerPage {
             Layout.fillWidth: true
             color: page.muted
             wrapMode: Text.Wrap
-            text: page.ui("Диск ещё не изменён. Перед записью установщик снова проверит цель разметки.",
-                          "The disk is rechecked before any changes.")
+            text: page.ui("Диск ещё не изменён. Перед записью установщик снова проверит цель разметки. После переподключения диска перезапустите установщик.",
+                          "The disk is rechecked before any changes. Restart the installer if you reconnect a disk.")
         }
     }
 }

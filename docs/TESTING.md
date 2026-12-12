@@ -19,6 +19,8 @@ The script checks the checksum, BIOS and EFI boot entries, the live desktop and 
 
 The ISO workflow runs eight offline paths on QEMU/KVM: it tests both target desktops for each firmware mode (**BIOS** or **UEFI**) and live edition (**GNOME** or **KDE**). BIOS boots from a virtual CD; UEFI boots from virtual USB storage. Each test uses a blank target disk and no networking. UEFI tests also check the SHA-256 of a second, partitioned disk. QEMU then starts again with only the target disk. The `vm-*` artifacts contain screenshots, including the last screen if automation fails.
 
+Run `PAWORA_VM_INTEGRATION=1 python3 tests/test_vm_install.py` to check BIOS and UEFI media handling without an ISO or KVM. Set `PAWORA_OVMF_DIR` and `PAWORA_QEMU_DATA` for custom firmware paths. If the screenshots directory contains files, the test creates a fresh `run-*` subdirectory.
+
 For a local run on Linux with QEMU, OVMF, Tesseract (EN/RU), Pillow, and KVM access:
 
 ```bash

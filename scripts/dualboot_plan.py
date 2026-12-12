@@ -235,7 +235,13 @@ def plan_dual_boot(snapshot: Snapshot) -> DualBootPlan:
 
     alignment = MIB // disk.sector_bytes
     candidates = []
-    for extent in disk.unallocated:
+    contiguous = []
+    for extent in sorted(disk.unallocated, key=lambda item: item.start):
+        if contiguous and contiguous[-1].end == extent.start:
+            contiguous[-1] = Extent(contiguous[-1].start, extent.end)
+        else:
+            contiguous.append(extent)
+    for extent in contiguous:
         start = (extent.start + alignment - 1) // alignment * alignment
         end = extent.end // alignment * alignment
         if (end - start) * disk.sector_bytes >= MIN_ROOT_BYTES:

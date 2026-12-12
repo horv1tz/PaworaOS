@@ -4,6 +4,8 @@ set -euo pipefail
 [[ $EUID != 0 && $# == 2 && $2 =~ ^[[:xdigit:]]{40}$ ]] || { echo 'Usage (non-root): bash scripts/build-installer-repo.sh NEW_DIR PRIMARY_GPG_FINGERPRINT' >&2; exit 2; }
 out=$(realpath -m -- "$1"); key=${2^^}
 mkdir -p "$(dirname "$out")"; mkdir "$out"
+# One version per shared package repository, including builds spanning midnight.
+date -u -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d.%H%M%S > "$out/iso-version"
 work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT
 export PKGDEST=$work/packages
 mkdir "$PKGDEST"

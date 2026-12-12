@@ -4,12 +4,16 @@ set -euo pipefail
 [[ $EUID == 0 && $# == 1 && ( $1 == kde || $1 == gnome ) ]] || { echo 'Usage (root): bash scripts/build-iso.sh {gnome|kde}' >&2; exit 2; }
 edition=$1
 repo=$(cd "$(dirname "$0")/.." && pwd)
-export PAWORA_REPO=$(realpath -e "${PAWORA_REPO:-$repo/build/installer-repo}")
+PAWORA_REPO=$(realpath -e "${PAWORA_REPO:-$repo/build/installer-repo}")
+export PAWORA_REPO
+source "$repo/scripts/iso-helpers.sh"
+version=$(iso_version_for "$PAWORA_REPO")
 for f in paworaos.db paworaos.db.sig paworaos.gpg paworaos-trusted; do [[ -s $PAWORA_REPO/$f ]] || { echo "Missing $f in PAWORA_REPO" >&2; exit 1; }; done
 # Check the repository signature before building; pacstrap also requires trust.
 pacman-key --verify "$PAWORA_REPO/paworaos.db.sig" "$PAWORA_REPO/paworaos.db"
 mkdir -p "$repo/build" "$repo/out"; run=$(mktemp -d "$repo/build/$edition.XXXXXX"); chmod 755 "$run"
 bash "$repo/scripts/prepare-profile.sh" "$edition" "$run/profile"
+printf '\niso_version="%s"\n' "$version" >> "$run/profile/profiledef.sh"
 live=$run/profile/airootfs; data=$live/usr/share/paworaos
 mkdir -p "$data/helpers" "$live/usr/share/pacman/keyrings"
 cp "$PAWORA_REPO"/paworaos{.gpg,-trusted} "$live/usr/share/pacman/keyrings/"
@@ -26,7 +30,8 @@ printf '\n[paworaos]\nSigLevel = Required DatabaseRequired\nServer = file://%s\n
 for desktop in gnome kde; do
     target=$run/target-$desktop
     mkdir "$target"
-    mapfile -t packages < <(sort -u "$repo/profiles/"{common,target,"$desktop"}.packages)
+    target_package_list "$repo/profiles" "$desktop" > "$run/$desktop.list"
+    mapfile -t packages < "$run/$desktop.list"
     # Install first-party files in the pacstrap transaction so GLib and hicolor
     # see them when refreshing their caches. Pacstrap verifies with the trusted
     # builder keyring; -K initializes a separate keyring inside the target.
@@ -57,9 +62,13 @@ GRUB
     rm -f "$target/var/lib/pacman/sync/paworaos.db"{,.sig}
     find "$target/var/cache/pacman/pkg" -type f -delete
     mksquashfs "$target" "$data/target-$desktop.sfs" -noappend -comp zstd
+    (cd "$data" && sha256sum "target-$desktop.sfs" > "target-$desktop.sfs.sha256")
     if [[ ${PAWORA_COMPACT_BUILD:-0} == 1 ]]; then rm -rf --one-file-system -- "$target"; fi
 done
 iso_args=(-v)
 if [[ ${PAWORA_COMPACT_BUILD:-0} == 1 ]]; then iso_args+=(-r); fi
 mkarchiso "${iso_args[@]}" -w "$run/iso-work" -o "$run/out" "$run/profile"
-for image in "$run/out/"*.iso; do chmod 644 "$image"; mv -f -- "$image" "$repo/out/"; (cd "$repo/out" && sha256sum "${image##*/}" > "${image##*/}.sha256"); done
+# Publish without overwriting an earlier build, even with concurrent writers.
+for image in "$run/out/"*.iso; do
+    publish_image "$image" "$repo/out"
+done

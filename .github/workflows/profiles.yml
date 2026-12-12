@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: pacman -Syu --needed --noconfirm archiso python python-pillow
       - run: bash tests/check-profiles.sh
+      - run: bash tests/check-iso-helpers.sh
       - run: python -m unittest discover -s tests -p 'test_*.py'
   release-tools:
     runs-on: ubuntu-24.04
@@ -41,3 +42,14 @@ jobs:
           name: installer-ui
           path: evidence/*.png
           retention-days: 7
+  vm-host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QEMU and firmware for software emulation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf python3-pil tesseract-ocr tesseract-ocr-eng tesseract-ocr-rus
+      - name: Check BIOS and UEFI media handling without an ISO
+        run: PAWORA_VM_INTEGRATION=1 /usr/bin/python3 tests/test_vm_install.py

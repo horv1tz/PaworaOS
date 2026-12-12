@@ -108,6 +108,10 @@ def check(app, fixture, store, screenshots):
         assert root.property('packages') == 'vlc'
         if screenshots:
             assert review.grabWindow().save(str(screenshots / f'review-{theme}.png'))
+        store.data['paworaSelectedDisk'] = '/dev/vdb'
+        assert QMetaObject.invokeMethod(root, 'onActivate')
+        assert root.property('disk') == '/dev/vdb'
+        store.data['paworaSelectedDisk'] = '/dev/vda'
         review.close()
         slideshow, _ = view_page(app, engine, fixture, 'show', width)
         slideshow.close()
@@ -146,7 +150,6 @@ def main():
             fixture = Path(tmp) / 'branding'
             shutil.copytree(BRANDING, fixture)
             (fixture / 'LiveDefaults.js').write_text('var liveDesktop = "gnome";\n', encoding='utf-8')
-            (fixture / 'SessionInfo.js').write_text('var disks = {"/dev/vda": "/dev/vda · SSD · 40 GiB"};\n', encoding='utf-8')
             subprocess.run([sys.executable, ROOT / 'scripts/generate-desktop-previews.py', fixture], check=True)
             # Keep slideshow backgrounds in the disposable fixture, not /usr/share.
             (fixture / 'show.qml').write_text((BRANDING / 'show.qml').read_text(encoding='utf-8').replace(

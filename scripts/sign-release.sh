@@ -17,7 +17,7 @@ for edition in gnome kde; do
     entries=(paworaos-"$edition"-*-x86_64.iso)
     [[ ${#entries[@]} == 1 ]] || { echo "Expected exactly one $edition ISO" >&2; exit 1; }
     image=${entries[0]}
-    [[ $image =~ ^paworaos-(gnome|kde)-[a-zA-Z0-9._-]+-x86_64\.iso$ && -f $image && ! -L $image && -s $image.sha256 ]] || {
+    [[ $image =~ ^paworaos-(gnome|kde)-[a-zA-Z0-9._-]+-x86_64\.iso$ && -f $image && -s $image && ! -L $image && -s $image.sha256 ]] || {
         echo "Invalid ISO or missing checksum: $image" >&2; exit 1;
     }
     images+=("$image")

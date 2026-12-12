@@ -26,6 +26,11 @@ for edition in gnome kde; do
     printf '%s fixture\n' "$edition" > "$iso"
     sha256sum -- "$iso" > "$iso.sha256"
 done
+: > "$iso"
+sha256sum -- "$iso" > "$iso.sha256"
+expect_failure 'Invalid ISO' bash "$repo/scripts/sign-release.sh" . "$work/empty" "$trusted"
+printf '%s fixture\n' "$edition" > "$iso"
+sha256sum -- "$iso" > "$iso.sha256"
 bash "$repo/scripts/sign-release.sh" . "$work/signatures" "$trusted"
 verify=(bash "$repo/scripts/verify-release.sh")
 "${verify[@]}" "$iso" "$work/signatures" "$trusted"

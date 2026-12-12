@@ -34,6 +34,12 @@ cp "$root/usr/share/icons/hicolor/256x256/apps/paworaos.png" "$branding/"
 printf 'var liveDesktop = "%s";\n' "$edition" > "$branding/LiveDefaults.js"
 printf '\nfile_permissions["/usr/local/lib/pawora-launch"]="0:0:755"\n' >> "$out/profiledef.sh"
 
+# A private checkout can have 0700 directories and 0600 desktop files.
+for dir in usr usr/local usr/local/share usr/local/share/applications; do
+    chmod 755 "$root/$dir"
+done
+chmod 644 "$root/usr/local/share/applications/calamares.desktop"
+
 # Keep upstream boot hooks, archiso parameters, and file permissions intact.
 printf '\niso_name="paworaos-%s"\niso_label="PAWORA_%s"\niso_publisher="PaworaOS Project"\niso_application="PaworaOS %s Live"\n' \
     "$edition" "${edition^^}" "${edition^^}" >> "$out/profiledef.sh"

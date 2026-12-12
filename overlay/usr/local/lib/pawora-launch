@@ -3,5 +3,6 @@ set -eu
 [ "$#" = 0 ]
 cd /
 export QT_QPA_PLATFORM=xcb
-/usr/bin/python -I /usr/local/lib/pawora-disk-info.py
+PAWORA_DISKS=$(/usr/bin/python -I /usr/local/lib/pawora-disk-info.py)
+export PAWORA_DISKS
 exec /usr/bin/calamares

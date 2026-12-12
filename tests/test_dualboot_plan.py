@@ -189,14 +189,17 @@ class DualBootPlanTests(unittest.TestCase):
             with self.subTest(extent=extent):
                 self.refuses('unallocated_bounds', with_disk(self.snapshot, unallocated=(extent,)))
         self.refuses('unallocated_overlap', with_disk(self.snapshot, unallocated=(free, free)))
-        second = Extent(free.end, self.disk.usable.end)
+        second = Extent(free.end + 1, self.disk.usable.end)
         self.refuses('unallocated_ambiguous', with_disk(self.snapshot, unallocated=(second, free)))
 
     def test_alignment_and_minimum_root_space(self):
         alignment = MIB // self.disk.sector_bytes
         start = 107000 * alignment
         exact = Extent(start, start + MIN_ROOT_BYTES // self.disk.sector_bytes)
-        tiny = Extent(self.disk.partitions[-1].extent.end, start)
+        left = Extent(start, start + exact.sectors // 2 + 1)
+        right = Extent(left.end, exact.end)
+        self.assertEqual(plan_dual_boot(with_disk(self.snapshot, unallocated=(right, left))).proposed_root, exact)
+        tiny = Extent(self.disk.partitions[-1].extent.end, start - 1)
         self.assertEqual(plan_dual_boot(with_disk(self.snapshot, unallocated=(tiny, exact))).proposed_root, exact)
         # This range has enough bytes before alignment, but not after.
         shifted = Extent(exact.start + 1, exact.end + 1)

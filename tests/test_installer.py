@@ -1,3 +1,6 @@
+import hashlib
+import json
+import os
 import importlib.util
 import tempfile
 from types import SimpleNamespace
@@ -95,16 +98,78 @@ class InstallerTests(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 jobs.partition_target(*args)
 
+    disk = {'type': 'disk', 'path': '/dev/nvme0n1', 'disk-seq': 7, 'size': 25 * 2**30}
+    inventory = json.dumps({'blockdevices': [disk]})
+    environment = {'PAWORA_DISKS': json.dumps({disk['path']: jobs.disk_identity(disk)})}
+
+    def test_payload_integrity(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(jobs, 'run_command') as run:
+            payload = Path(tmp) / 'target-kde.sfs'
+            payload.write_bytes(b'header-content')
+            digest = hashlib.sha256(payload.read_bytes()).hexdigest()
+            payload.with_suffix('.sfs.sha256').write_text(f'{digest}  {payload.name}\n')
+            jobs.verify_payload(payload)
+            payload.write_bytes(b'header-changed')
+            with self.assertRaises(jobs.InstallerError):
+                jobs.verify_payload(payload)
+            run.assert_called_once()
+
+    def test_package_conflict_before_partitioning(self):
+        def simulate(*args):
+            if args[0] == 'unsquashfs':
+                self.assertEqual(args[-2:], ('/target-kde.sfs', 'var/lib/pacman/local'))
+                db = Path(args[3]) / 'var/lib/pacman/local'
+                (db / 'base-1').mkdir(parents=True)
+                (db / 'ALPM_DB_VERSION').touch()
+                (db / 'base-1/desc').touch()
+            elif '-Slq' in args:
+                return 'vlc'
+            elif '-Su' in args:
+                self.assertIn('--dbonly', args)
+                self.assertTrue((Path(args[4]) / 'local/base-1/desc').exists())
+                raise RuntimeError('conflict')
+        with patch.object(jobs, 'run_command', side_effect=simulate), self.assertRaisesRegex(RuntimeError, 'conflict'):
+            jobs.check_packages('/target-kde.sfs', ['vlc'])
+
+    def test_missing_package_db(self):
+        with patch.object(jobs, 'run_command') as run, self.assertRaises(jobs.InstallerError):
+            jobs.check_packages('/broken.sfs', ['vlc'])
+        run.assert_called_once()
+
+    def test_disk_guards(self):
+        for changes in [{'size': 25 * 2**30 - 1}, {'disk-seq': None}, {'disk-seq': 8}, {'serial': 'other'}]:
+            disk = self.disk | changes
+            initial = disk if 'size' in changes else self.disk
+            saved = json.dumps({disk['path']: jobs.disk_identity(initial)})
+            with self.subTest(changes=changes), patch.dict(os.environ, PAWORA_DISKS=saved), \
+                    patch.object(jobs, 'block_devices', return_value=[disk]), self.assertRaises(jobs.InstallerError):
+                jobs.validate_target(disk['path'], '')
+
+    @patch.dict(os.environ, environment)
+    def test_device_replaced_during_payload_verification(self):
+        target = self.disk['path']
+        replacement = self.disk | {'disk-seq': 8}
+        with patch.object(jobs, 'block_devices', side_effect=[[self.disk], [replacement]]), \
+                patch.object(jobs, 'run_command', return_value=''), \
+                patch.object(jobs, 'verify_payload') as verify, patch.object(jobs, 'Path') as path:
+            path.return_value.is_dir.return_value = False
+            path.return_value.read_text.return_value = ''
+            with self.assertRaisesRegex(jobs.InstallerError, 'Диск изменился'):
+                jobs.check([], 'none', '/payload', True, target, target, target)
+            verify.assert_called_once_with('/payload')
+
+    @patch.dict(os.environ, environment)
+    @patch.object(jobs, 'verify_payload', lambda payload: None)
     def test_firmware_preflight(self):
         for efi, variables, allowed in ((False, False, True), (True, True, True), (True, False, False)):
             with self.subTest(efi=efi, variables=variables), patch.object(jobs, 'Path') as path, patch.object(jobs, 'run_command') as run:
                 path.return_value.is_dir.return_value = efi
                 (path.return_value / 'efivars').is_mount.return_value = variables
                 path.return_value.read_text.return_value = ''
-                run.side_effect = ['{"blockdevices":[{"type":"disk","path":"/dev/nvme0n1"}]}', '', '']
+                run.side_effect = [self.inventory, ''] * 2
                 if allowed:
                     jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1')
-                    self.assertEqual([call.args[0] for call in run.call_args_list], ['lsblk', 'wipefs', 'unsquashfs'])
+                    self.assertEqual([call.args[0] for call in run.call_args_list], ['lsblk', 'wipefs'] * 2)
                     self.assertEqual(run.call_args_list[1].args,
                                      ('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', '/dev/nvme0n1'))
                 else:
@@ -112,11 +177,12 @@ class InstallerTests(unittest.TestCase):
                         jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '')
                     run.assert_not_called()
 
+    @patch.dict(os.environ, environment)
     def test_preflight_refuses_disk_signature(self):
         with patch.object(jobs, 'Path') as path, patch.object(jobs, 'run_command') as run:
             path.return_value.is_dir.return_value = False
             path.return_value.read_text.return_value = ''
-            run.side_effect = ['{"blockdevices":[{"type":"disk","path":"/dev/nvme0n1"}]}', 'ext4\n']
+            run.side_effect = [self.inventory, 'ext4\n']
             with self.assertRaisesRegex(ValueError, 'обнаружены данные'):
                 jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1')
             self.assertEqual([call.args[0] for call in run.call_args_list], ['lsblk', 'wipefs'])
@@ -133,7 +199,7 @@ class InstallerTests(unittest.TestCase):
         review = (ROOT / 'overlay/etc/calamares/branding/paworaos/review.qml').read_text()
         self.assertIn('Network.checkHasInternet()', review)
         self.assertIn('firmwareType', review)
-        self.assertIn('Session.disks[selected]', review)
+        self.assertNotIn('SessionInfo.js', review)
         self.assertIn('paworaSelectedDisk', review)
         self.assertIn('The disk is rechecked before any changes.', review)
         self.assertTrue((ROOT / 'overlay/usr/local/lib/pawora-disk-info.py').is_file())

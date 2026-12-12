@@ -1,5 +1,7 @@
 # Build the installer ISOs
 
+Both editions use the UTC timestamp of the shared package repository, falling back to the database modification time for older repositories. If a filename already exists, the build keeps the new files in `out/.publish.*` and fails. Archive the existing ISO and checksum together before rebuilding.
+
 [← PaworaOS](../README.md) · **English** · [Русский](BUILD.ru.md)
 
 ## GitHub Actions

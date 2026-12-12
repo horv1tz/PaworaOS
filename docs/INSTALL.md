@@ -21,6 +21,8 @@
 
 Use a target disk of **at least 32 GB** and at least **2 GB of RAM**. The image boots in **UEFI** without Secure Boot or in **legacy BIOS** mode. Keep the same firmware mode for installation and first boot.
 
+The minimum target size is 25 GiB. If you select additional packages, the installer checks for conflicts using a temporary copy of the selected desktop’s package database. This may require extra downloads and temporary storage in the live session.
+
 ### On a PC
 
 1. Write the ISO to a spare USB drive as a disk image instead of copying it as a file. For example, use **Restore Disk Image** in GNOME Disks on Linux or Rufus in **DD** mode on Windows. Writing the image erases the USB drive, so double-check which drive you selected.

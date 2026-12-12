@@ -1,4 +1,5 @@
 """PaworaOS Calamares jobs. No shell evaluation of package selections."""
+import hashlib
 import json
 from pathlib import Path
 import os
@@ -42,7 +43,7 @@ def run_command(*args):
 
 def block_devices():
     return json.loads(run_command('lsblk', '--json', '--tree', '--output',
-                                  'PATH,TYPE,MODEL,SIZE,FSTYPE,LABEL,UUID,PTTYPE,RO,MOUNTPOINTS',
+                                  'PATH,TYPE,MODEL,SIZE,DISK-SEQ,WWN,SERIAL,FSTYPE,LABEL,UUID,PTTYPE,RO,MOUNTPOINTS',
                                   '--bytes'))['blockdevices']
 
 
@@ -109,6 +110,56 @@ def selected_payload(gnome, kde):
     return DATA / ('target-gnome.sfs' if gnome else 'target-kde.sfs')
 
 
+def disk_identity(disk):
+    return [disk.get(key) for key in ('disk-seq', 'wwn', 'serial', 'model', 'size')]
+
+
+def validate_target(target, cmdline):
+    disk = blank_disk(block_devices(), target, cmdline)
+    initial = json.loads(os.environ.get('PAWORA_DISKS', '{}'))
+    identity = disk_identity(disk)
+    if not identity[0] or initial.get(target) != identity:
+        raise InstallerError('Диск изменился или не опознан. Перезапустите установщик.',
+                             'Disk changed or could not be identified. Restart the installer.')
+    if int(disk.get('size') or 0) < 25 * 2**30:
+        raise InstallerError('Для установки нужен диск от 25 ГиБ.',
+                             'The target disk must be at least 25 GiB.')
+    if run_command('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', target).strip():
+        raise InstallerError('На диске обнаружены данные. Установка остановлена.',
+                             'The target disk contains a data signature. Installation was stopped.')
+
+
+def verify_payload(payload):
+    expected = payload.with_suffix('.sfs.sha256').read_text(encoding='ascii').strip()
+    with payload.open('rb') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    if expected != f'{digest}  {payload.name}':
+        raise InstallerError('Контрольная сумма образа не совпала. Проверьте ISO.',
+                             'System image checksum mismatch. Verify the ISO.')
+    run_command('unsquashfs', '-s', str(payload))
+
+
+def check_packages(payload, packages):
+    # Extract only the selected desktop's local package database. Never
+    # perform a transaction against the running live system.
+    with tempfile.TemporaryDirectory() as root:
+        db = Path(root) / 'var/lib/pacman'
+        run_command('unsquashfs', '-no-progress', '-d', root, str(payload), 'var/lib/pacman/local')
+        if not (db / 'local/ALPM_DB_VERSION').is_file() or not any((db / 'local').glob('*/desc')):
+            raise InstallerError('В образе нет базы пакетов.', 'Missing target package database.')
+        pacman = ('pacman', '--root', root, '--dbpath', str(db), '--gpgdir', '/etc/pacman.d/gnupg',
+                  '--cachedir', root, '--logfile', root + '/pacman.log', '--noconfirm')
+        run_command(*pacman, '-Sy')
+        catalog = set(run_command(*pacman, '-Slq').splitlines())
+        missing = set(packages) - catalog
+        if missing:
+            names = ', '.join(sorted(missing))
+            raise InstallerError('Пакеты не найдены: ' + names, 'Packages not found: ' + names)
+        # --print disables conflict checks. Prepare a real database-only
+        # transaction in the disposable root, with no package scripts.
+        run_command(*pacman, '-Su', '--needed', '--dbonly', '--noscriptlet', '--', *packages)
+
+
 def check(packages, helper, payload, erase, selected, planned, boot_disk):
     # BIOS has no EFI variables; a broken UEFI environment is not BIOS.
     efi = Path('/sys/firmware/efi')
@@ -118,25 +169,15 @@ def check(packages, helper, payload, erase, selected, planned, boot_disk):
                              'EFI variables are unavailable. Check your firmware settings and boot mode.')
     target = partition_target(erase, selected, planned, boot_disk, uefi)
     cmdline = Path('/proc/cmdline').read_text(encoding='utf-8')
-    disk = blank_disk(block_devices(), target, cmdline)['path']
-    if run_command('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', disk).strip():
-        raise InstallerError('На диске обнаружены данные. Установка остановлена.',
-                             'The target disk contains a data signature. Installation was stopped.')
-    run_command('unsquashfs', '-s', str(payload))
+    validate_target(target, cmdline)
+    verify_payload(payload)
     if helper != 'none':
         artifact = DATA / 'helpers' / (helper + '.pkg.tar.zst')
         run_command('gpgv', '--keyring', '/usr/share/pacman/keyrings/paworaos.gpg',
                     str(artifact) + '.sig', str(artifact))
     if packages:
-        # Use a private sync DB, not a partial upgrade of the live environment.
-        with tempfile.TemporaryDirectory() as db:
-            run_command('pacman', '--dbpath', db, '-Sy', '--noconfirm')
-            catalog = set(run_command('pacman', '--dbpath', db, '-Slq').splitlines())
-            missing = set(packages) - catalog
-            if missing:
-                names = ', '.join(sorted(missing))
-                raise InstallerError('Пакеты не найдены: ' + names, 'Packages not found: ' + names)
-            run_command('pacman', '--dbpath', db, '-Sp', '--noconfirm', '--', *packages)
+        check_packages(payload, packages)
+    validate_target(target, cmdline)
 
 
 def install(target, packages, helper):

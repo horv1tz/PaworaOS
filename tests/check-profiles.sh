@@ -9,6 +9,10 @@ for flavor in gnome kde; do
     profile=$tmp/$flavor
     bash "$make_profile" "$flavor" "$profile"
     root=$profile/airootfs
+    for dir in usr usr/local usr/local/share usr/local/share/applications; do
+        [[ $(stat -c %a "$root/$dir") == 755 ]]
+    done
+    [[ $(stat -c %a "$root/usr/local/share/applications/calamares.desktop") == 644 ]]
     sys=$root/etc/systemd/system
     (declare -A file_permissions=(); source "$profile/profiledef.sh"; [[ $iso_name == paworaos-"$flavor" && ${file_permissions[/etc/shadow]} == 0:0:400 ]])
     packages=$profile/packages.x86_64
