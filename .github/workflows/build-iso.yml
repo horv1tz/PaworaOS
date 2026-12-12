@@ -161,6 +161,8 @@ jobs:
           run-id: ${{ needs.source.outputs.run }}
           path: image
       - name: Exercise the graphical installer, then boot without installation media
+        env:
+          PAWORA_HOSTED_KVM: "1"
         run: |
           (cd image && sha256sum --strict -c *.iso.sha256)
           /usr/bin/python3 tests/vm-install.py '${{ matrix.edition }}' image/*.iso evidence \

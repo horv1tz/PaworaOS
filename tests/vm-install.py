@@ -219,11 +219,11 @@ def qemu_path(path):
 
 
 @contextmanager
-def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm', online=False):
+def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm', online=False, graphics='virtio-vga'):
     sock = work / 'qmp'; sock.unlink(missing_ok=True)
     cpu = 'host' if accel == 'kvm' else 'max'
     cmd = ['qemu-system-x86_64', '-machine', f'q35,accel={accel}', '-cpu', cpu,
-           '-smp', '2', '-m', '4096', '-display', 'none', '-device', 'virtio-vga',
+           '-smp', '2', '-m', '4096', '-display', 'none', '-device', graphics,
            '-device', 'qemu-xhci', '-device', 'usb-tablet', '-nic', 'none',
            '-qmp', f'unix:{qemu_path(sock)},server=on,wait=off',
            '-drive', f'if=virtio,format=qcow2,file={qemu_path(work / "disk.qcow2")}']
@@ -344,10 +344,18 @@ def test(iso, evidence, fw, target, accel, online=False):
                 if file_digest(disk, 'sha256').digest() != checksum:
                     raise RuntimeError('The installer modified the non-target disk')
         # New QEMU process: target disk and NVRAM only.
+        if accel == 'kvm' and os.environ.get('PAWORA_HOSTED_KVM') == '1' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
+            # Repeat the same user-only ACL from the disposable runner setup.
+            # Never elevate the VM process or the local test harness.
+            import pwd
+            user = pwd.getpwuid(os.getuid()).pw_name
+            sp.run(['sudo', '-n', 'setfacl', '-m', f'u:{user}:rw', '/dev/kvm'], check=False)
         if accel == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
             print('KVM unavailable after setup. Using TCG for the installed system.', flush=True)
             accel = 'tcg'
-        with boot(work, fw, evidence, accel=accel) as c:
+        graphics = 'VGA' if target == 'gnome' else 'virtio-vga'
+        print(f'First boot: {accel}, {graphics}', flush=True)
+        with boot(work, fw, evidence, accel=accel, graphics=graphics) as c:
             # Ctrl+Alt+F3 cancels the GRUB countdown if firmware is slow.
             # Let the default entry boot before trying to switch consoles.
             try:
@@ -357,6 +365,7 @@ def test(iso, evidence, fw, target, accel, online=False):
             except TimeoutError:
                 pass  # The boot menu can expire before OCR sees it.
             time.sleep(25)
+            c.snap(evidence/'before-console.png')
             for _ in range(30):
                 try:
                     c.find('Advanced options for', timeout=1)

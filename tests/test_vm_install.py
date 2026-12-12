@@ -101,6 +101,10 @@ class VmHostTests(unittest.TestCase):
         with self.vm.boot(self.work, 'bios', self.work, self.iso, accel='tcg', online=True) as console:
             self.assertTrue(console.call('query-rx-filter'))
 
+    def test_standard_vga_boot(self):
+        with self.vm.boot(self.work, 'uefi', self.work, accel='tcg', graphics='VGA') as console:
+            self.check_console(console)
+
     def test_bios_cd_is_read_only(self):
         with self.vm.boot(self.work, 'bios', self.work, self.iso, accel='tcg') as console:
             disks = self.check_console(console)
