@@ -3,6 +3,10 @@ name: Build PaworaOS installer ISOs
 on:
   workflow_dispatch:
     inputs:
+      online_only:
+        description: 'Only exercise UEFI online installation, update and offline reboot in both editions'
+        type: boolean
+        default: false
       helpers_only:
         description: 'Test offline UEFI helper installation only (GNOME with paru, KDE with yay)'
         type: boolean
@@ -143,7 +147,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: >-
-        ${{ fromJSON(inputs.helpers_only &&
+        ${{ fromJSON(inputs.online_only &&
+          '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"online"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}' ||
+          inputs.helpers_only &&
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline","helper":"paru"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"offline","helper":"yay"}]}' ||
           inputs.smoke_only &&
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}' ||

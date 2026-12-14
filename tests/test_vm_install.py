@@ -46,7 +46,8 @@ class RollingTests(unittest.TestCase):
         c.find.side_effect = TimeoutError
         with self.assertRaises(TimeoutError):
             vm.update_guest(c, 'secret', Path('.'))
-        c.type.assert_called_once_with("sudo -k -p 'PAWORA %u ' -v")
+        c.type.assert_called_once()
+        self.assertNotIn('secret', c.type.call_args.args[0])
 
     def test_update_requires_success_before_shutdown(self):
         vm = load_vm_module()
@@ -54,10 +55,25 @@ class RollingTests(unittest.TestCase):
         c.find.side_effect = [None, TimeoutError]
         with patch.object(vm.time, 'sleep'), self.assertRaises(TimeoutError):
             vm.update_guest(c, 'secret', Path('.'))
-        command = c.type.call_args.args[0]
+        command = c.type.call_args_list[0].args[0]
         self.assertIn('pacman -Syu --noconfirm && pacman -Dk &&', command)
         self.assertNotIn('PAWORA UPDATED', command)
         c.process.wait.assert_not_called()
+        self.assertEqual(c.key.call_count, 2)
+
+    def test_guest_transaction_is_valid_shell_and_waits_for_evidence(self):
+        import shlex
+        vm = load_vm_module()
+        c = unittest.mock.Mock()
+        c.process.wait.return_value = 0
+        vm.update_guest(c, 'secret', Path('.'))
+        command = c.type.call_args_list[0].args[0]
+        parts = shlex.split(command)
+        self.assertEqual(parts[:-1], ['sudo', '-k', '-p', 'PAWORA %u ', 'sh', '-c'])
+        self.assertIn('read -r ack && systemctl poweroff', parts[-1])
+        sp.run(['sh', '-n', '-c', parts[-1]], check=True)
+        self.assertEqual(c.key.call_count, 3)
+        c.snap.assert_called_once_with(Path('update.png'))
 
 
 class OcrTests(unittest.TestCase):

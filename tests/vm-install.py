@@ -144,7 +144,7 @@ class Console:
 
     def type(self, text):
         plain = dict(zip(" /-.'=;[]`\\", ('spc', 'slash', 'minus', 'dot', 'apostrophe', 'equal', 'semicolon', 'bracket_left', 'bracket_right', 'grave_accent', 'backslash')))
-        shifted = {'&': '7', '|': 'backslash', '_': 'minus', '!': '1', '>': 'dot', '%': '5'}
+        shifted = {'"': 'apostrophe', '&': '7', '|': 'backslash', '_': 'minus', '!': '1', '>': 'dot', '%': '5'}
         for char in text:
             if char.isupper():
                 self.key('shift', char.lower())
@@ -337,17 +337,16 @@ def installed_boots(online):
 
 def update_guest(c, password, evidence):
     # Wait for the expanded sudo prompt before sending the disposable guest password.
-    c.type("sudo -k -p 'PAWORA %u ' -v")
+    # One privileged guest command, independent of sudo timestamp caching.
+    # Wait for the host to save the evidence before powering off.
+    c.type("sudo -k -p 'PAWORA %u ' sh -c 'pacman -Syu --noconfirm && pacman -Dk && "
+           'printf "PAWORA %s\\n" UPDATED && read -r ack && systemctl poweroff' + "'")
     c.key('ret')
     c.find('PAWORA tester', timeout=45)
     c.type(password)
     c.key('ret')
-    time.sleep(2)
-    c.type("sudo -n pacman -Syu --noconfirm && pacman -Dk && printf 'PAWORA %s\\n' UPDATED")
-    c.key('ret')
     c.find('PAWORA UPDATED', timeout=600)
     c.snap(evidence / 'update.png')
-    c.type('sudo -n systemctl poweroff')
     c.key('ret')
     if c.process.wait(timeout=120) != 0:
         raise RuntimeError('Guest did not shut down cleanly after update')
