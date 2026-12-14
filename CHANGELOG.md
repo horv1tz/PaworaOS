@@ -1,6 +1,10 @@
 # PaworaOS changelog
 
-## Unreleased
+## Rolling snapshots
+
+- Use the Dawn artwork, with ten pixel-art wallpapers and eight Plasma color schemes.
+- Check the installed system before and after a full online update and cold boot.
+- Add read-only desktop checks for test PCs. Keep ISO builds manual and identify them by UTC build time.
 
 - Added a candidate-specific acceptance record for ten VM scenarios and physical USB tests of both editions.
 - Reuse downloaded packages during setup, estimate space for optional software, and reject invalid build dates and package names.

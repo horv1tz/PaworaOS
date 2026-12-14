@@ -2,7 +2,9 @@
 
 **English** · [Русский](README.ru.md)
 
-PaworaOS is an experimental Arch Linux–based distribution for x86_64. It offers an offline graphical installation of GNOME or KDE Plasma and uses `pacman` and the Arch Linux repositories for updates.
+Pawora OS is an experimental rolling distribution based on Arch Linux for x86_64. Installation images carry a UTC build timestamp. Update an existing installation with `sudo pacman -Syu`. A new ISO does not require a reinstall.
+
+Arch repositories deliver Arch package updates. There is no public update channel for `pawora-*` packages yet. An older installation may lack artwork changes found on a newer image.
 
 There are two installer images: **GNOME** and **KDE**. The name tells you which desktop starts when you boot the ISO. Both images include both desktops, so you can choose either one in Calamares. Optional apps and updates require an internet connection.
 
@@ -20,7 +22,7 @@ Open the [ISO builds in GitHub Actions](https://github.com/horv1tz/PaworaOS/acti
 | Try PaworaOS and install it on a PC or in a VM | [Installation guide](docs/INSTALL.md) |
 | Build an ISO locally or in CI | [Build from source](docs/BUILD.md) |
 | Check the ISO, installer, and first boot | [Test a preview build](docs/TESTING.md) |
-| Prepare or verify a signed release | [Release guide](docs/RELEASE.md) |
+| Sign or verify installation images | [ISO checks](docs/RELEASE.md) |
 | Copy files from a system that will not boot | [File recovery](docs/RECOVERY.md) |
 | See what is planned next | [Roadmap](ROADMAP.md) |
 

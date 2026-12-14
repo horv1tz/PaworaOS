@@ -17,7 +17,7 @@ for edition in gnome kde; do
     entries=(paworaos-"$edition"-*-x86_64.iso)
     [[ ${#entries[@]} == 1 ]] || { echo "Expected exactly one $edition ISO" >&2; exit 1; }
     image=${entries[0]}
-    [[ $image =~ ^paworaos-(gnome|kde)-[a-zA-Z0-9._-]+-x86_64\.iso$ && -f $image && -s $image && ! -L $image && -s $image.sha256 ]] || {
+    [[ $image =~ ^paworaos-(gnome|kde)-[a-zA-Z0-9._-]+-x86_64\.iso$ && -f $image && -s $image && ! -L $image && -f $image.sha256 && ! -L $image.sha256 && -s $image.sha256 ]] || {
         echo "Invalid ISO or missing checksum: $image" >&2; exit 1;
     }
     images+=("$image")
@@ -29,7 +29,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 for image in "${images[@]}"; do
     line=$(sha256sum -- "$image")
-    [[ $(<"$image.sha256") == "$line" ]] || { echo "Checksum mismatch: $image" >&2; exit 1; }
+    printf '%s\n' "$line" | cmp -s - "$image.sha256" || { echo "Checksum mismatch: $image" >&2; exit 1; }
     printf '%s\n' "$line" >> "$work/SHA256SUMS"
 done
 gpg --export "$key" > "$work/paworaos-release.gpg"

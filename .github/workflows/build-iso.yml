@@ -11,8 +11,6 @@ on:
         description: 'Optional same-branch build run ID to retest existing ISOs'
         type: string
         required: false
-  push:
-    tags: ['v*']
 
 permissions:
   contents: read

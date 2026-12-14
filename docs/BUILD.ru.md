@@ -6,7 +6,7 @@
 
 ## GitHub Actions
 
-[Сборка ISO](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml) запускается вручную или при отправке тега `v*`. Обычные push и pull request запускают [проверку профилей](../.github/workflows/profiles.yml), но не привилегированную сборку образов.
+[Сборка ISO](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml) запускается вручную. Обычные push и pull request запускают [проверку профилей](../.github/workflows/profiles.yml), но не привилегированную сборку образов.
 
 Задание `repository` один раз собирает Calamares, `paru`, `yay` и пакеты PaworaOS, затем подписывает пакеты и базу репозитория временным ключом. [Патч Calamares](../scripts/patches/calamares-partition-plan.patch) передаёт установщику список целей разметки для проверки до записи; старый локальный репозиторий без патча нужно пересобрать. Оба задания матрицы `iso` проверяют отпечаток ключа и используют один подписанный репозиторий и один образ контейнера Arch, закреплённый по digest. Секреты проекта не нужны. Временный ключ **не заменяет** постоянный ключ выпуска. Образы и контрольные суммы хранятся семь дней; GitHub Release автоматически не создаётся.
 

@@ -2,7 +2,7 @@
 
 [← PaworaOS](README.md) · **English** · [Русский](ROADMAP.ru.md)
 
-CI is configured for [eight installation paths](docs/TESTING.md): both live editions, both target desktops, and BIOS/UEFI. The next milestone is to pass that matrix with new images and verify installation separately on test PCs. These are readiness criteria; code and documentation do not establish that a test passed.
+The [test matrix](docs/TESTING.md) covers eight offline and two online installations. Track each ISO pair by checksum. Test on hardware after virtual checks. The public package repository, website and wiki are planned once the server is available.
 
 | Stage | Work | Ready when |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ CI is configured for [eight installation paths](docs/TESTING.md): both live edit
 | 1 · Live preview | Build both ISOs on Arch. Check wallpapers, light/dark appearance and RU/EN language and keyboard settings. | Both boot in BIOS and UEFI VMs; login, network, audio, file manager and browser work. The welcome page opens offline. |
 | 2 · Empty-disk installation | Test both editions in VMs and on test PCs with dedicated blank disks. Cover offline installation, optional apps, multilib, and signed helpers. The build includes `pawora-release`, `pawora-branding`, and `pawora-settings-{gnome,kde}`; verify them in newly built ISOs. | Both targets boot without the ISO and update with `pacman -Syu`. No live account, autologin or build-only hooks remain. |
 | 3 · Alongside Windows | Limit the first design to UEFI/GPT, one Windows installation and known unallocated space. Preview every disk change and require confirmation. | Both systems boot after installation and updates on a test copy. Cancelling leaves the disk unchanged. |
-| 4 · First release | The [signing tool and release procedure](docs/RELEASE.md), [changelog](CHANGELOG.md), and [file recovery guide](docs/RECOVERY.md) are ready. Validate the final images and sign them and the packages with the approved key. Consider Btrfs snapshots and an LTS kernel option after release. | Clean installation, dual boot, updates and documented recovery pass testing. |
+| 4 · Regular ISO snapshots | The [signing and verification procedure](docs/RELEASE.md), [changelog](CHANGELOG.md), and [file recovery guide](docs/RECOVERY.md) are ready. Validate the final images and sign them and the packages with the approved key. Consider Btrfs snapshots and an LTS kernel option in future snapshots. | Clean installation, dual boot, updates and documented recovery pass testing. |
 
 ## Next preview improvements
 

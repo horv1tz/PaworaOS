@@ -7,7 +7,7 @@ if [[ $# != 3 || ! $3 =~ ^[[:xdigit:]]{40}$ ]]; then
     exit 2
 fi
 image=${1##*/}
-[[ $image =~ ^paworaos-(gnome|kde)-[a-zA-Z0-9._-]+-x86_64\.iso$ && -f $1 ]] || {
+[[ $image =~ ^paworaos-(gnome|kde)-[a-zA-Z0-9._-]+-x86_64\.iso$ && -f $1 && -s $1 && ! -L $1 ]] || {
     echo "Invalid ISO file: $1" >&2; exit 1;
 }
 metadata=$(realpath -e -- "$2")

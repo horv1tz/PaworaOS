@@ -6,7 +6,7 @@ Both editions use the UTC timestamp of the shared package repository, falling ba
 
 ## GitHub Actions
 
-The [ISO workflow](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml) runs on manual dispatch or a `v*` tag. Ordinary pushes and pull requests run [profile checks](../.github/workflows/profiles.yml), not privileged ISO builds.
+The [ISO workflow](https://github.com/horv1tz/PaworaOS/actions/workflows/build-iso.yml) runs on manual dispatch. Ordinary pushes and pull requests run [profile checks](../.github/workflows/profiles.yml), not privileged ISO builds.
 
 The `repository` job builds Calamares, `paru`, `yay`, and the PaworaOS packages once and signs the packages and repository database with a temporary key. The [Calamares patch](../scripts/patches/calamares-partition-plan.patch) exposes the partitioning target for preflight checks. Rebuild any older local installer repository that does not contain this patch. Both `iso` matrix jobs check the signer's fingerprint and use the same signed repository and Arch container digest. No project signing secret is required. This key is **not** a permanent release identity. ISO artifacts and checksums are retained for seven days; the workflow does not create a GitHub Release.
 

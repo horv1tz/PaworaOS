@@ -81,3 +81,10 @@ In a bug report, include the edition, workflow run or commit, target desktop, ne
 ### Retesting the same images
 
 After a test harness fix, dispatch Build PaworaOS installer ISOs on the same branch with the previous manual build ID in `iso_run`. Both ISO artifacts must still be available. Record the original build commit and the separate test run. Leave the field empty to build fresh images whenever image inputs change.
+
+
+## Rolling update checks
+
+Two additional UEFI runs with `--online` install VLC on GNOME and KDE. After login each disposable VM runs `sudo pacman -Syu --noconfirm`, checks the database with `pacman -Dk`, powers off and boots without networking or installation media. Compare `first-boot.png`, `update.png` and `after-update.png`. A no-op upgrade only tests the update path. Check graphical login and devices separately.
+
+On a test PC run `bash scripts/check-installed.sh kde` or `bash scripts/check-installed.sh gnome` from the checkout for the installed desktop. Repeat after a full update and reboot. The script runs offline without sudo and makes no changes. Exit codes are 0 for success, 1 for deviations from a fresh install and 2 for invalid arguments. Save both outputs for comparison. Check audio, display and connectivity manually.

@@ -1,4 +1,4 @@
-# Preparing a PaworaOS release
+# Testing and signing Pawora OS installation images
 
 [← PaworaOS](../README.md) · **English** · [Русский](RELEASE.ru.md)
 
@@ -21,7 +21,7 @@ bash scripts/sign-release.sh out build/release-signatures "$KEY"
 
 The script compares each ISO to its `.sha256` file and signs a combined `SHA256SUMS` manifest. Publish both original ISOs, `SHA256SUMS`, `SHA256SUMS.asc`, the public key `paworaos-release.gpg`, and the changelog. Publish the full key fingerprint through a trusted channel independent of the download page. The script does not upload files or create a GitHub Release.
 
-## Verify a release
+## Verify an ISO
 
 Place the downloaded ISO, manifest, signature, and public key in one directory:
 
@@ -46,6 +46,6 @@ python3 scripts/release_checks.py init out ../acceptance.json
 python3 scripts/release_checks.py check out ../acceptance.json
 ```
 
-Initialize once, then fill in the record and run the second command. Keep the report outside the source tree. Record each of the eight offline and two online VM runs with a result and evidence link. Use the same ISO bytes for the [physical USB tests](TESTING.md) on dedicated blank disks. For each edition record the PC model, firmware (`bios` or `uefi`), tester alias, date and evidence. Omit serial numbers. Verify login after updating and rebooting, and compare the SHA-256 of a recovered test file. Mark only completed checks. Record unresolved failures in `open_blockers` and mark `blockers_reviewed` after triage.
+Initialize once, then fill in the record and run the second command. Keep the report outside the source tree. Record each of the eight offline and two online VM runs with a result and evidence link. Use the same ISO bytes for the [physical USB tests](TESTING.md) on dedicated blank disks. For each edition record the PC model, firmware (`bios` or `uefi`), tester alias, date (`YYYY-MM-DD`) and evidence. Omit serial numbers. Verify login after updating and rebooting, and compare the SHA-256 of a recovered test file. Mark only completed checks. Record unresolved failures in `open_blockers` and mark `blockers_reviewed` after triage.
 
 The script checks report completeness and candidate hashes. The release manager still needs to verify build provenance, evidence and signatures. No release is published automatically.

@@ -32,6 +32,12 @@ expect_failure 'Invalid ISO' bash "$repo/scripts/sign-release.sh" . "$work/empty
 printf '%s fixture\n' "$edition" > "$iso"
 sha256sum -- "$iso" > "$iso.sha256"
 bash "$repo/scripts/sign-release.sh" . "$work/signatures" "$trusted"
+ln -s "$iso" paworaos-kde-link-x86_64.iso
+expect_failure 'Invalid ISO file' bash "$repo/scripts/verify-release.sh" paworaos-kde-link-x86_64.iso "$work/signatures" "$trusted"
+unlink paworaos-kde-link-x86_64.iso
+printf '\n' >> "$iso.sha256"
+expect_failure 'Checksum mismatch' bash "$repo/scripts/sign-release.sh" . "$work/extra-line" "$trusted"
+sha256sum -- "$iso" > "$iso.sha256"
 verify=(bash "$repo/scripts/verify-release.sh")
 "${verify[@]}" "$iso" "$work/signatures" "$trusted"
 expect_failure 'exactly the trusted primary key' "${verify[@]}" "$iso" "$work/signatures" "$other"

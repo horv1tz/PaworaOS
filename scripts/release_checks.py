@@ -1,5 +1,6 @@
 """Create or audit a manual acceptance record for an exact pair of release images."""
 import argparse
+from datetime import date
 import hashlib
 import json
 from pathlib import Path
@@ -24,7 +25,9 @@ def candidate(directory, revision):
         versions.add(image.name.split('-', 2)[2])
         with image.open('rb') as stream:
             digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-        if Path(str(image) + '.sha256').read_text().rstrip('\n') != f'{digest}  {image.name}':
+        checksum = Path(str(image) + '.sha256')
+        if (checksum.is_symlink() or not checksum.is_file() or
+                checksum.read_bytes() != f'{digest}  {image.name}\n'.encode('ascii')):
             raise ValueError('Checksum mismatch for ' + image.name)
         images[live] = dict(name=image.name, sha256=digest)
     if len(versions) != 1:
@@ -47,16 +50,34 @@ def audit(record, identity):
         raise ValueError('Commit, ISO filenames or hashes changed. Retest this candidate.')
     def filled(value):
         return isinstance(value, str) and bool(value.strip())
-    for name in template(identity)['vm']:
-        run = record['vm'][name]
+    expected = template(identity)
+    for section in ('vm', 'hardware'):
+        if set(record[section]) != set(expected[section]):
+            yield section + '/unexpected or missing entries'
+    for name in expected['vm']:
+        run = record['vm'].get(name)
+        if run is None:
+            yield name
+            continue
         if run['passed'] is not True or not filled(run['evidence']):
             yield name
     for live in DESKTOPS:
-        pc = record['hardware'][live]
+        pc = record['hardware'].get(live)
+        if pc is None:
+            yield live + '/hardware/details'
+            continue
+        try:
+            tested = date.fromisoformat(pc['date'])
+            if tested.isoformat() != pc['date'] or tested > date.today():
+                raise ValueError
+        except (ValueError, TypeError):
+            yield live + '/hardware/date'
+        if set(pc['checks']) != set(HARDWARE):
+            yield live + '/hardware/checks'
         if not all(filled(pc[key]) for key in ('model', 'tester', 'date', 'evidence')) or pc['firmware'] not in ('bios', 'uefi'):
             yield live + '/hardware/details'
         for check in HARDWARE:
-            if pc['checks'][check] is not True:
+            if pc['checks'].get(check) is not True:
                 yield live + '/hardware/' + check
     if record['blockers_reviewed'] is not True or record['open_blockers'] != []:
         yield 'blocker review'
