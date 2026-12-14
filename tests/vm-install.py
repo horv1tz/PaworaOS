@@ -193,11 +193,14 @@ class Console:
                     # Only click the enabled navigation control.
                     matches = []
                 if matches:
+                    if not click and phrase != "VLC":
+                        return
+                    r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
+                    x = int(r['left']) // scale
+                    y = (int(r['top']) + int(r['height']) // 2) // scale
                     if click:
-                        r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
-                        self.click((int(r['left']) + int(r['width'])//2)//scale,
-                                   (int(r['top']) + int(r['height'])//2)//scale)
-                    return
+                        self.click(x + int(r['width']) // (scale * 2), y)
+                    return x, y
                 if scale == 1:
                     button = navigation_button(screen, phrase)
                     if button:
@@ -209,6 +212,7 @@ class Console:
 
     def click(self, x, y):
         self.call('input-send-event', events=[{'type': 'abs', 'data': {'axis': a, 'value': int(v*32767/(n-1))}} for a,v,n in zip(('x','y'), (x,y), self.size)])
+        time.sleep(.15)  # Let the shell deliver pointer motion before the click.
         for down in (True, False):
             self.call('input-send-event', events=[{'type': 'btn', 'data': {'button': 'left', 'down': down}}])
         time.sleep(.8)
@@ -308,6 +312,31 @@ def launch_installer(c, evidence, gnome):
     raise TimeoutError('Live desktop / installer launcher')
 
 
+def checkbox_mark(path, left, center):
+    # The Qt Quick checkbox indicator sits directly left of the OCR label.
+    # Measure contrast inside the box, excluding its light border.
+    with Image.open(path) as frame:
+        box = frame.crop((left - 18, center - 5, left - 8, center + 6)).convert('L')
+        low, high = box.getextrema()
+        return high - low > 100
+
+
+def select_vlc(c):
+    for _ in range(4):
+        c.key('tab')
+        time.sleep(.8)
+        try:
+            for retry in range(3):
+                left, center = c.find('VLC', timeout=6)
+                if checkbox_mark(c.snap(), left, center):
+                    return
+                if retry < 2:
+                    c.click(left - 13, center)
+        except TimeoutError:
+            continue
+    raise TimeoutError('VLC checkbox')
+
+
 def select_helper(c, helper, evidence):
     # Tab until the AUR combo is visible. Selecting the entry in the
     # popup by keyboard avoids relying on the direction it opens.
@@ -386,16 +415,7 @@ def test(iso, evidence, fw, target, accel, online=False, helper='none'):
                 c.find('Choose a desktop')
             c.find('KDE Plasma' if target == 'kde' else 'GNOME', click=True)
             if online:
-                # Tab through the application checkboxes to scroll them into view.
-                for _ in range(4):
-                    c.key('tab')
-                    try:
-                        c.find('VLC', timeout=6, click=True)
-                        break
-                    except TimeoutError:
-                        continue
-                else:
-                    raise TimeoutError('VLC checkbox')
+                select_vlc(c)
             if helper != 'none':
                 select_helper(c, helper, evidence)
             c.snap(evidence/'choice.png'); c.find('Next', click=True)
@@ -413,19 +433,19 @@ def test(iso, evidence, fw, target, accel, online=False, helper='none'):
             with other_disk.open('rb') as disk:
                 if file_digest(disk, 'sha256').digest() != checksum:
                     raise RuntimeError('The installer modified the non-target disk')
-        # New QEMU process: target disk and NVRAM only.
-        if accel == 'kvm' and os.environ.get('PAWORA_HOSTED_KVM') == '1' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
-            # Repeat the same user-only ACL from the disposable runner setup.
-            # Never elevate the VM process or the local test harness.
-            import pwd
-            user = pwd.getpwuid(os.getuid()).pw_name
-            sp.run(['sudo', '-n', 'setfacl', '-m', f'u:{user}:rw', '/dev/kvm'], check=False)
-        if accel == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
-            print('KVM unavailable after setup. Using TCG for the installed system.', flush=True)
-            accel = 'tcg'
         graphics = 'VGA' if target == 'gnome' else 'virtio-vga'
-        print(f'First boot: {accel}, {graphics}', flush=True)
         for shot, update in installed_boots(online):
+            # New QEMU process: target disk and NVRAM only.
+            if accel == 'kvm' and os.environ.get('PAWORA_HOSTED_KVM') == '1' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
+                # Repeat the same user-only ACL from the disposable runner setup.
+                # Never elevate the VM process or the local test harness.
+                import pwd
+                user = pwd.getpwuid(os.getuid()).pw_name
+                sp.run(['sudo', '-n', 'setfacl', '-m', f'u:{user}:rw', '/dev/kvm'], check=False)
+            if accel == 'kvm' and not os.access('/dev/kvm', os.R_OK | os.W_OK):
+                print('KVM unavailable after setup. Using TCG for the installed system.', flush=True)
+                accel = 'tcg'
+            print(f'Boot for {shot}: {accel}, {graphics}', flush=True)
             with boot(work, fw, evidence, accel=accel, graphics=graphics, online=update) as c:
                 # Ctrl+Alt+F3 cancels the GRUB countdown if firmware is slow.
                 # Let the default entry boot before trying to switch consoles.

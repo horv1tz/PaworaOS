@@ -77,6 +77,20 @@ class RollingTests(unittest.TestCase):
 
 
 class OcrTests(unittest.TestCase):
+    def test_checkbox_mark_excludes_border(self):
+        from PIL import Image, ImageDraw
+        vm = load_vm_module()
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / 'box.png'
+            frame = Image.new('RGB', (100, 50), 'white')
+            draw = ImageDraw.Draw(frame)
+            draw.rectangle((30, 18, 44, 32), outline='#c0c0c0')
+            frame.save(path)
+            self.assertFalse(vm.checkbox_mark(path, 50, 25))
+            draw.line([(33, 25), (36, 28), (41, 22)], fill='black', width=2)
+            frame.save(path)
+            self.assertTrue(vm.checkbox_mark(path, 50, 25))
+
     def test_button_requires_exact_label(self):
         from PIL import Image, ImageDraw
         vm = load_vm_module()
