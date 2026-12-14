@@ -39,7 +39,7 @@ jobs:
       signer: ${{ steps.repo.outputs.signer }}
       artifact: ${{ steps.repo.outputs.artifact }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Select a common Arch container image for this run
@@ -61,7 +61,7 @@ jobs:
           echo "signer=$(<"$RUNNER_TEMP/packages/fingerprint")" >> "$GITHUB_OUTPUT"
           echo "artifact=installer-repo-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Share signed packages (tar preserves repo-add symlinks)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.repo.outputs.artifact }}
           path: ${{ runner.temp }}/packages/installer-repo.tar
@@ -79,7 +79,7 @@ jobs:
       matrix:
         edition: [kde, gnome]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Prepare disposable VM for archiso
@@ -88,7 +88,7 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
           sudo modprobe loop
           df -h .
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.repository.outputs.artifact }}
           path: build/input
@@ -104,7 +104,7 @@ jobs:
       - name: Verify ISO and record digest
         run: bash scripts/ci/check-image.sh '${{ matrix.edition }}' out
       - name: Upload ISO and SHA-256
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paworaos-${{ matrix.edition }}-x86_64-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -161,7 +161,7 @@ jobs:
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}' ||
           '{"firmware":["bios","uefi"],"edition":["gnome","kde"],"target":["gnome","kde"],"mode":["offline"],"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"online"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Prepare disposable KVM runner
@@ -171,7 +171,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends acl qemu-system-x86 qemu-utils ovmf python3-pil tesseract-ocr tesseract-ocr-eng
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: paworaos-${{ matrix.edition }}-x86_64-${{ needs.source.outputs.run }}-${{ needs.source.outputs.attempt }}
           github-token: ${{ github.token }}
@@ -187,7 +187,7 @@ jobs:
         run: |
           /usr/bin/python3 tests/vm-install.py '${{ matrix.edition }}' image/*.iso evidence \
             --helper "$HELPER" --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}' ${{ matrix.mode == 'online' && '--online' || '' }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !inputs.checksums_only }}
         with:
           name: vm-${{ matrix.mode }}-${{ matrix.firmware }}-${{ matrix.edition }}-to-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
