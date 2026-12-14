@@ -17,6 +17,23 @@ def load_vm_module():
 
 
 class RollingTests(unittest.TestCase):
+    def test_slow_launch_never_opens_second_installer(self):
+        vm = load_vm_module()
+        c = unittest.mock.Mock()
+        c.find.side_effect = [TimeoutError, None]
+        with patch.object(vm.time, 'sleep'):
+            vm.launch_installer(c, Path('.'), True)
+        c.type.assert_called_once_with('pkexec /usr/local/lib/pawora-launch')
+
+    def test_gnome_fallback_selects_desktop_entry(self):
+        vm = load_vm_module()
+        c = unittest.mock.Mock()
+        c.find.side_effect = [TimeoutError, TimeoutError, None, None]
+        with patch.object(vm.time, 'sleep'):
+            vm.launch_installer(c, Path('.'), True)
+        c.find.assert_any_call('Install Pawora OS', timeout=8, click=True)
+        self.assertEqual(c.find.call_args.args[0], 'Next')
+
     def test_only_online_install_updates_then_reboots_offline(self):
         vm = load_vm_module()
         self.assertEqual(list(vm.installed_boots(False)), [('first-boot.png', False)])

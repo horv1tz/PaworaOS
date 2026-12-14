@@ -3,6 +3,10 @@ name: Build PaworaOS installer ISOs
 on:
   workflow_dispatch:
     inputs:
+      helpers_only:
+        description: 'Test offline UEFI helper installation only (GNOME with paru, KDE with yay)'
+        type: boolean
+        default: false
       smoke_only:
         description: 'Run only GNOME offline and KDE online UEFI smoke checks'
         type: boolean
@@ -139,7 +143,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: >-
-        ${{ fromJSON(inputs.smoke_only &&
+        ${{ fromJSON(inputs.helpers_only &&
+          '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline","helper":"paru"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"offline","helper":"yay"}]}' ||
+          inputs.smoke_only &&
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}' ||
           '{"firmware":["bios","uefi"],"edition":["gnome","kde"],"target":["gnome","kde"],"mode":["offline"],"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"online"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}') }}
     steps:
@@ -160,11 +166,12 @@ jobs:
           path: image
       - name: Exercise the graphical installer, then boot without installation media
         env:
+          HELPER: ${{ matrix.helper || 'none' }}
           PAWORA_HOSTED_KVM: "1"
         run: |
           (cd image && sha256sum --strict -c *.iso.sha256)
           /usr/bin/python3 tests/vm-install.py '${{ matrix.edition }}' image/*.iso evidence \
-            --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}' ${{ matrix.mode == 'online' && '--online' || '' }}
+            --helper "$HELPER" --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}' ${{ matrix.mode == 'online' && '--online' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -271,6 +271,64 @@ def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm', on
                 proc.wait()
 
 
+def launch_installer(c, evidence, gnome):
+    # On a cold boot the shell can become visible before its runner accepts
+    # keystrokes. Keep the last attempt for diagnosis, including the typed text.
+    for attempt in range(12):
+        time.sleep(12)
+        if attempt:
+            try:
+                c.find('Next', timeout=3)
+                return
+            except TimeoutError:
+                pass
+        c.key('esc')
+        time.sleep(1)
+        if gnome and attempt % 2:
+            c.key('meta_l')
+            time.sleep(2)
+            c.type('install pawora')
+            try:
+                c.find('Install Pawora OS', timeout=8, click=True)
+            except TimeoutError:
+                c.snap(evidence / 'search.png')
+                continue
+        else:
+            c.key('alt', 'f2')
+            time.sleep(2)
+            c.type('pkexec /usr/local/lib/pawora-launch')
+            time.sleep(.5)
+            c.snap(evidence / 'runner.png')
+            c.key('ret')
+        try:
+            c.find('Next', timeout=22)
+            return
+        except TimeoutError:
+            c.snap(evidence / 'launch.png')
+    raise TimeoutError('Live desktop / installer launcher')
+
+
+def select_helper(c, helper, evidence):
+    # Tab until the AUR combo is visible. Selecting the entry in the
+    # popup by keyboard avoids relying on the direction it opens.
+    for _ in range(12):
+        c.key('tab')
+        try:
+            c.find('None', timeout=2, click=True)
+            break
+        except TimeoutError:
+            pass
+    else:
+        raise TimeoutError('AUR helper selector')
+    c.snap(evidence / 'helpers.png')
+    c.key('home')
+    c.key('down')
+    if helper == 'yay':
+        c.key('down')
+    c.key('ret')
+    c.find(helper, timeout=10)
+
+
 def installed_boots(online):
     yield 'first-boot.png', online
     if online:
@@ -295,7 +353,7 @@ def update_guest(c, password, evidence):
         raise RuntimeError('Guest did not shut down cleanly after update')
 
 
-def test(iso, evidence, fw, target, accel, online=False):
+def test(iso, evidence, fw, target, accel, online=False, helper='none'):
     dm = 'gdm' if target == 'gnome' else 'sddm'
     password = 'Vm!' + secrets.token_hex(9)
     with tempfile.TemporaryDirectory() as tmp:
@@ -316,21 +374,7 @@ def test(iso, evidence, fw, target, accel, online=False):
             with other_disk.open('rb') as disk:
                 checksum = file_digest(disk, 'sha256').digest()
         with boot(work, fw, evidence, iso, other_disk, accel=accel, online=online) as c:
-            # Both live shells expose their command runner with Alt+F2.
-            for _ in range(12):
-                time.sleep(12)
-                if _ == 0:
-                    # Dismiss GNOME's initial overview before launching.
-                    c.key('esc')
-                    time.sleep(1)
-                c.key('alt','f2'); time.sleep(1)
-                c.type('pkexec /usr/local/lib/pawora-launch'); c.key('ret')
-                try:
-                    c.find('Next', timeout=18); break
-                except TimeoutError:
-                    pass
-            else:
-                raise TimeoutError('Live desktop / installer launcher')
+            launch_installer(c, evidence, iso.name.startswith('paworaos-gnome-'))
             for _ in range(3):  # welcome, location, keyboard
                 c.find('Next', click=True)
             # GNOME overview can consume the first click to focus Calamares.
@@ -353,6 +397,8 @@ def test(iso, evidence, fw, target, accel, online=False):
                         continue
                 else:
                     raise TimeoutError('VLC checkbox')
+            if helper != 'none':
+                select_helper(c, helper, evidence)
             c.snap(evidence/'choice.png'); c.find('Next', click=True)
             c.find('Erase disk', click=True); c.find('Next', click=True)
             c.find('What is your name'); c.type('tester')
@@ -421,6 +467,10 @@ def test(iso, evidence, fw, target, accel, online=False):
                            "test paworaos = `plymouth-set-default-theme` && printf 'PAWORA %s\\n' VERIFIED")
                 if online:
                     command = 'pacman -Q vlc && ' + command
+                if helper != 'none':
+                    other_helper = 'yay' if helper == 'paru' else 'paru'
+                    command = (f'pacman -Q {helper} && test ! -e /usr/bin/{other_helper} && '
+                               'test ! -e /usr/share/pacman/keyrings/paworaos.gpg && ' + command)
                 c.type(command); c.key('ret'); c.find('PAWORA VERIFIED', timeout=90); c.snap(evidence / shot)
                 if update:
                     update_guest(c, password, evidence)
@@ -437,6 +487,7 @@ if __name__ == '__main__':
     p.add_argument('--accel', choices=('kvm', 'tcg'), default='kvm',
                    help='KVM by default; use tcg for slower software emulation on Linux/WSL without KVM access')
     p.add_argument('--online', action='store_true', help='Install VLC, update on first boot and verify again offline')
+    p.add_argument('--helper', choices=('none', 'paru', 'yay'), default='none')
     args = p.parse_args()
     image = args.iso.resolve()
     if not image.is_file() or not image.name.startswith(f'paworaos-{args.live}-') or image.suffix != '.iso':
@@ -447,4 +498,4 @@ if __name__ == '__main__':
         p.error('/dev/kvm is not accessible; pass --accel tcg to run without KVM')
     evidence = evidence_directory(args.evidence.resolve())
     print('Screenshots:', evidence, flush=True)
-    test(image, evidence, args.firmware, args.target, args.accel, args.online)
+    test(image, evidence, args.firmware, args.target, args.accel, args.online, args.helper)
