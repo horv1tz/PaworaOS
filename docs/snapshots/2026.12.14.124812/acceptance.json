@@ -1,0 +1,99 @@
+{
+  "candidate": {
+    "commit": "75d9ef5f80a5c28414ac4409b66cc3b7fecdba6b",
+    "images": {
+      "gnome": {
+        "name": "paworaos-gnome-2026.12.14.124812-x86_64.iso",
+        "sha256": "c2c37e8a91d6c5cd837238ac5dbaa66ffd47576275a674fee3267c529f73a98e"
+      },
+      "kde": {
+        "name": "paworaos-kde-2026.12.14.124812-x86_64.iso",
+        "sha256": "ad96dc69548c510750d60d4c411dd7cbdaf636bab778001fa7500376b3aced13"
+      }
+    }
+  },
+  "vm": {
+    "gnome/bios/gnome/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131597"
+    },
+    "gnome/bios/kde/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131611"
+    },
+    "gnome/uefi/gnome/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131615"
+    },
+    "gnome/uefi/kde/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131522"
+    },
+    "kde/bios/gnome/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131578"
+    },
+    "kde/bios/kde/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131606"
+    },
+    "kde/uefi/gnome/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131681"
+    },
+    "kde/uefi/kde/offline": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131694"
+    },
+    "gnome/uefi/gnome/online": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131674"
+    },
+    "kde/uefi/kde/online": {
+      "passed": true,
+      "evidence": "https://github.com/horv1tz/PaworaOS/actions/runs/49289510031/job/151688131695"
+    }
+  },
+  "hardware": {
+    "gnome": {
+      "model": "",
+      "firmware": "",
+      "tester": "",
+      "date": "",
+      "evidence": "",
+      "checks": {
+        "usb_boot": false,
+        "graphics": false,
+        "audio": false,
+        "network": false,
+        "disk_selection": false,
+        "offline_install": false,
+        "boot_without_usb": false,
+        "desktop_login": false,
+        "update_and_reboot": false,
+        "file_recovery": false
+      }
+    },
+    "kde": {
+      "model": "",
+      "firmware": "",
+      "tester": "",
+      "date": "",
+      "evidence": "",
+      "checks": {
+        "usb_boot": false,
+        "graphics": false,
+        "audio": false,
+        "network": false,
+        "disk_selection": false,
+        "offline_install": false,
+        "boot_without_usb": false,
+        "desktop_login": false,
+        "update_and_reboot": false,
+        "file_recovery": false
+      }
+    }
+  },
+  "blockers_reviewed": false,
+  "open_blockers": []
+}
