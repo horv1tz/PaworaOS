@@ -193,7 +193,7 @@ class Console:
                     # Only click the enabled navigation control.
                     matches = []
                 if matches:
-                    if not click and phrase not in ('VLC', 'None', 'paru'):
+                    if not click and phrase != 'VLC':
                         return
                     r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
                     x = int(r['left']) // scale
@@ -338,25 +338,26 @@ def select_vlc(c):
 
 
 def select_helper(c, helper, evidence):
-    # Wait until the popup is fully open before picking an entry.
+    # Anchor focus at the extra package field. The popup can move while the
+    # page scrolls to the combo, so select with the closed control instead.
     for _ in range(12):
         c.key('tab')
+        time.sleep(.6)
         try:
-            time.sleep(.6)
-            c.find('None', timeout=2, click=True)
+            c.find('inkscape', timeout=3, click=True)
             break
         except TimeoutError:
-            pass
+            continue
     else:
-        raise TimeoutError('AUR helper selector')
+        raise TimeoutError('Extra package field')
+    c.key('tab')
+    time.sleep(.8)
+    c.key('down')
+    if helper == 'yay':
+        c.key('down')
+    time.sleep(.5)
     c.snap(evidence / 'helpers.png')
-    _, first = c.find('None', timeout=10)
-    left, second = c.find('paru', timeout=10)
-    # The highlighted final row is often unreadable to OCR. Derive the
-    # row spacing from its two neighbours, then verify the review page.
-    if not 15 <= second - first <= 60:
-        raise RuntimeError('Unexpected helper popup geometry')
-    c.click(left + 8, second if helper == 'paru' else second + (second - first))
+    c.find(helper, timeout=15)
 
 
 def installed_boots(online):
