@@ -77,6 +77,15 @@ class RollingTests(unittest.TestCase):
 
 
 class OcrTests(unittest.TestCase):
+    def test_select_helper_from_popup_rows(self):
+        vm = load_vm_module()
+        for helper, y in [('paru', 652), ('yay', 683)]:
+            c = unittest.mock.Mock()
+            c.find.side_effect = [None, (369, 621), (369, 652)]
+            with patch.object(vm.time, 'sleep'):
+                vm.select_helper(c, helper, Path('.'))
+            c.click.assert_called_once_with(377, y)
+
     def test_checkbox_mark_excludes_border(self):
         from PIL import Image, ImageDraw
         vm = load_vm_module()

@@ -193,7 +193,7 @@ class Console:
                     # Only click the enabled navigation control.
                     matches = []
                 if matches:
-                    if not click and phrase != "VLC":
+                    if not click and phrase not in ('VLC', 'None', 'paru'):
                         return
                     r = max(matches, key=lambda row: (int(row['top']), int(row['left'])))
                     x = int(r['left']) // scale
@@ -338,11 +338,11 @@ def select_vlc(c):
 
 
 def select_helper(c, helper, evidence):
-    # Tab until the AUR combo is visible. Selecting the entry in the
-    # popup by keyboard avoids relying on the direction it opens.
+    # Wait until the popup is fully open before picking an entry.
     for _ in range(12):
         c.key('tab')
         try:
+            time.sleep(.6)
             c.find('None', timeout=2, click=True)
             break
         except TimeoutError:
@@ -350,12 +350,13 @@ def select_helper(c, helper, evidence):
     else:
         raise TimeoutError('AUR helper selector')
     c.snap(evidence / 'helpers.png')
-    c.key('home')
-    c.key('down')
-    if helper == 'yay':
-        c.key('down')
-    c.key('ret')
-    c.find(helper, timeout=10)
+    _, first = c.find('None', timeout=10)
+    left, second = c.find('paru', timeout=10)
+    # The highlighted final row is often unreadable to OCR. Derive the
+    # row spacing from its two neighbours, then verify the review page.
+    if not 15 <= second - first <= 60:
+        raise RuntimeError('Unexpected helper popup geometry')
+    c.click(left + 8, second if helper == 'paru' else second + (second - first))
 
 
 def installed_boots(online):
@@ -423,7 +424,11 @@ def test(iso, evidence, fw, target, accel, online=False, helper='none'):
             c.find('What is your name'); c.type('tester')
             for _ in range(3): c.key('tab')  # login and hostname are populated by Calamares
             c.type(password); c.key('tab'); c.type(password); c.find('Next', click=True)
-            c.find('Installation plan'); c.find('vlc' if online else 'Nothing'); c.snap(evidence/'review.png')
+            c.find('Installation plan')
+            c.snap(evidence/'review.png')
+            c.find('vlc' if online else 'Nothing')
+            if helper != 'none':
+                c.find(helper, timeout=20)
             c.find('Next', click=True)
             c.find('Install', click=True)
             c.snap(evidence/'confirmation.png')
