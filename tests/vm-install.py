@@ -96,6 +96,7 @@ def navigation_button(path, phrase):
 
 class Console:
     def __init__(self, path, process, work):
+        self.process = process
         self.work = work
         self.sock = socket.socket(socket.AF_UNIX)
         try:
@@ -270,6 +271,30 @@ def boot(work, firmware, evidence, iso=None, other_disk=None, *, accel='kvm', on
                 proc.wait()
 
 
+def installed_boots(online):
+    yield 'first-boot.png', online
+    if online:
+        yield 'after-update.png', False
+
+
+def update_guest(c, password, evidence):
+    # Wait for the expanded sudo prompt before sending the disposable guest password.
+    c.type("sudo -k -p 'PAWORA %u ' -v")
+    c.key('ret')
+    c.find('PAWORA tester', timeout=45)
+    c.type(password)
+    c.key('ret')
+    time.sleep(2)
+    c.type("sudo -n pacman -Syu --noconfirm && pacman -Dk && printf 'PAWORA %s\\n' UPDATED")
+    c.key('ret')
+    c.find('PAWORA UPDATED', timeout=600)
+    c.snap(evidence / 'update.png')
+    c.type('sudo -n systemctl poweroff')
+    c.key('ret')
+    if c.process.wait(timeout=120) != 0:
+        raise RuntimeError('Guest did not shut down cleanly after update')
+
+
 def test(iso, evidence, fw, target, accel, online=False):
     dm = 'gdm' if target == 'gnome' else 'sddm'
     password = 'Vm!' + secrets.token_hex(9)
@@ -355,44 +380,51 @@ def test(iso, evidence, fw, target, accel, online=False):
             accel = 'tcg'
         graphics = 'VGA' if target == 'gnome' else 'virtio-vga'
         print(f'First boot: {accel}, {graphics}', flush=True)
-        with boot(work, fw, evidence, accel=accel, graphics=graphics) as c:
-            # Ctrl+Alt+F3 cancels the GRUB countdown if firmware is slow.
-            # Let the default entry boot before trying to switch consoles.
-            try:
-                c.find('Advanced options for', timeout=35)
-                c.snap(evidence/'grub.png')
-                c.key('ret')
-            except TimeoutError:
-                pass  # The boot menu can expire before OCR sees it.
-            time.sleep(25)
-            c.snap(evidence/'before-console.png')
-            for _ in range(30):
+        for shot, update in installed_boots(online):
+            with boot(work, fw, evidence, accel=accel, graphics=graphics, online=update) as c:
+                # Ctrl+Alt+F3 cancels the GRUB countdown if firmware is slow.
+                # Let the default entry boot before trying to switch consoles.
                 try:
-                    c.find('Advanced options for', timeout=1)
+                    c.find('Advanced options for', timeout=35)
+                    c.snap(evidence/'grub.png')
                     c.key('ret')
-                    time.sleep(15)
-                    continue
                 except TimeoutError:
-                    pass
-                time.sleep(6); c.key('ctrl','alt','f3')
-                try:
-                    c.find('login', timeout=6); break
-                except TimeoutError:
-                    pass
-            else:
-                raise TimeoutError('First boot without the ISO')
-            c.type('tester'); c.key('ret'); time.sleep(1); c.type(password); c.key('ret'); time.sleep(2)
-            shell, other = ('plasmashell','gnome-shell') if target == 'kde' else ('gnome-shell','plasmashell')
-            efivar = '-d' if fw == 'uefi' else '! -d'
-            # Do not echo the complete success marker in the typed command.
-            command = (f"grep -qx ID=paworaos /etc/os-release && test {efivar} /sys/firmware/efi && "
-                       f"lsblk -dnro pttype /dev/vda | grep -qx {'gpt' if fw == 'uefi' else 'dos'} && "
-                       f"systemctl is-active --quiet {dm} && test -x /usr/bin/{shell} && test ! -e /usr/bin/{other} && "
-                       "! getent passwd live && grep -q splash /proc/cmdline && test -s /boot/grub/themes/paworaos/theme.txt && "
-                       "test paworaos = `plymouth-set-default-theme` && printf 'PAWORA %s\\n' VERIFIED")
-            if online:
-                command = 'pacman -Q vlc && ' + command
-            c.type(command); c.key('ret'); c.find('PAWORA VERIFIED', timeout=90); c.snap(evidence/'first-boot.png')
+                    pass  # The boot menu can expire before OCR sees it.
+                time.sleep(25)
+                c.snap(evidence/'before-console.png')
+                for _ in range(30):
+                    try:
+                        c.find('Advanced options for', timeout=1)
+                        c.key('ret')
+                        time.sleep(15)
+                        continue
+                    except TimeoutError:
+                        pass
+                    time.sleep(6); c.key('ctrl','alt','f3')
+                    try:
+                        c.find('login', timeout=6); break
+                    except TimeoutError:
+                        pass
+                else:
+                    raise TimeoutError('First boot without the ISO')
+                c.type('tester'); c.key('ret'); time.sleep(1); c.type(password); c.key('ret'); time.sleep(2)
+                shell, other = ('plasmashell','gnome-shell') if target == 'kde' else ('gnome-shell','plasmashell')
+                efivar = '-d' if fw == 'uefi' else '! -d'
+                # Do not echo the complete success marker in the typed command.
+                command = (f"pacman -Q pawora-release pawora-branding pawora-settings-{target} && "
+                           "test -s /usr/share/wallpapers/PaworaOS-09-Dawn/contents/images/2560x1440.png && "
+                           "test -s /usr/lib/modules/`uname -r`/modules.dep && "
+                           f"grep -qx ID=paworaos /etc/os-release && test {efivar} /sys/firmware/efi && "
+                           f"lsblk -dnro pttype /dev/vda | grep -qx {'gpt' if fw == 'uefi' else 'dos'} && "
+                           f"systemctl is-active --quiet {dm} && test -x /usr/bin/{shell} && test ! -e /usr/bin/{other} && "
+                           "! getent passwd live && grep -q splash /proc/cmdline && test -s /boot/grub/themes/paworaos/theme.txt && "
+                           "test paworaos = `plymouth-set-default-theme` && printf 'PAWORA %s\\n' VERIFIED")
+                if online:
+                    command = 'pacman -Q vlc && ' + command
+                c.type(command); c.key('ret'); c.find('PAWORA VERIFIED', timeout=90); c.snap(evidence / shot)
+                if update:
+                    update_guest(c, password, evidence)
+
 
 
 if __name__ == '__main__':
@@ -404,7 +436,7 @@ if __name__ == '__main__':
     p.add_argument('--target', required=True, choices=('gnome', 'kde'))
     p.add_argument('--accel', choices=('kvm', 'tcg'), default='kvm',
                    help='KVM by default; use tcg for slower software emulation on Linux/WSL without KVM access')
-    p.add_argument('--online', action='store_true', help='Enable NAT during setup and verify VLC after offline reboot')
+    p.add_argument('--online', action='store_true', help='Install VLC, update on first boot and verify again offline')
     args = p.parse_args()
     image = args.iso.resolve()
     if not image.is_file() or not image.name.startswith(f'paworaos-{args.live}-') or image.suffix != '.iso':

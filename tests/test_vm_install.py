@@ -16,6 +16,33 @@ def load_vm_module():
     return module
 
 
+class RollingTests(unittest.TestCase):
+    def test_only_online_install_updates_then_reboots_offline(self):
+        vm = load_vm_module()
+        self.assertEqual(list(vm.installed_boots(False)), [('first-boot.png', False)])
+        self.assertEqual(list(vm.installed_boots(True)),
+                         [('first-boot.png', True), ('after-update.png', False)])
+
+    def test_no_password_without_sudo_prompt(self):
+        vm = load_vm_module()
+        c = unittest.mock.Mock()
+        c.find.side_effect = TimeoutError
+        with self.assertRaises(TimeoutError):
+            vm.update_guest(c, 'secret', Path('.'))
+        c.type.assert_called_once_with("sudo -k -p 'PAWORA %u ' -v")
+
+    def test_update_requires_success_before_shutdown(self):
+        vm = load_vm_module()
+        c = unittest.mock.Mock()
+        c.find.side_effect = [None, TimeoutError]
+        with patch.object(vm.time, 'sleep'), self.assertRaises(TimeoutError):
+            vm.update_guest(c, 'secret', Path('.'))
+        command = c.type.call_args.args[0]
+        self.assertIn('pacman -Syu --noconfirm && pacman -Dk &&', command)
+        self.assertNotIn('PAWORA UPDATED', command)
+        c.process.wait.assert_not_called()
+
+
 class OcrTests(unittest.TestCase):
     def test_button_requires_exact_label(self):
         from PIL import Image, ImageDraw
