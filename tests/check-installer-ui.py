@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QPushButton, QTreeView, QVBoxLayout, QWidget
 
 ROOT = Path(__file__).resolve().parents[1]
 BRANDING = ROOT / 'overlay/etc/calamares/branding/paworaos'
@@ -118,12 +118,31 @@ def check(app, fixture, store, screenshots):
 
     window = QWidget()
     layout = QVBoxLayout(window)
+    sidebar = QWidget()
+    sidebar.setObjectName('sidebarApp')
+    side_layout = QVBoxLayout(sidebar)
+    steps = QTreeView()
+    steps.setHeaderHidden(True)
+    side_layout.addWidget(steps)
+    about = QPushButton('About')
+    about.setFlat(True)
+    about.setObjectName('aboutButton')
+    side_layout.addWidget(about)
+    layout.addWidget(sidebar)
     button = QPushButton('Next')
     button.setObjectName('view-button-next')
     layout.addWidget(button)
     window.setStyleSheet((fixture / 'stylesheet.qss').read_text(encoding='utf-8'))
     window.show()
     app.processEvents()
+    for base in ('#ffffff', '#111111'):
+        palette = window.palette()
+        palette.setColor(QPalette.Base, QColor(base))
+        window.setPalette(palette)
+        app.processEvents()
+        image = steps.viewport().grab().toImage()
+        assert image.pixelColor(image.width() // 2, image.height() // 2).name() == '#191727'
+        assert about.palette().buttonText().color().name() == '#f9f8ff'
     window.close()
 
 

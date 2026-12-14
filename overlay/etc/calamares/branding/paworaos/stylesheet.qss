@@ -76,3 +76,25 @@ QLineEdit, QComboBox, QListView, QTreeView, QTableView, QTextEdit {
 }
 QLineEdit, QComboBox { padding: 4px 8px; }
 QLineEdit:focus, QComboBox:focus, QAbstractItemView:focus { border: 2px solid #9673DC; }
+
+/* The step list is also a tree view. Keep its unused viewport and footer
+   on the sidebar palette regardless of the native widget theme. */
+QWidget#sidebarApp QTreeView {
+    background: #191727;
+    alternate-background-color: #191727;
+    color: #F9F8FF;
+    border: none;
+    border-radius: 0;
+}
+QWidget#sidebarApp QPushButton {
+    background-color: #191727;
+    color: #F9F8FF;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 4px;
+}
+QWidget#sidebarApp QPushButton:hover,
+QWidget#sidebarApp QPushButton:focus {
+    background-color: #302F40;
+    border-color: #BFA6FF;
+}

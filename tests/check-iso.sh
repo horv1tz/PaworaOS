@@ -65,6 +65,9 @@ for desktop in gnome kde; do
     unsquashfs -cat "$tmp/target.sfs" boot/initramfs-linux.img > "$tmp/initramfs"
     check_splash
     unsquashfs -ls "$tmp/target.sfs" usr boot/grub/themes/paworaos var/lib/pacman/local > "$tmp/files.txt"
+    if grep -Eq '^squashfs-root/usr/share/pacman/keyrings/paworaos(\.gpg|-trusted)$' "$tmp/files.txt"; then
+        echo "Unexpected build key in $desktop target" >&2; exit 1
+    fi
     for package in pawora-release pawora-branding "pawora-settings-$desktop"; do
         grep -Eq "^squashfs-root/var/lib/pacman/local/$package-[0-9][^/]*/desc$" "$tmp/files.txt" || {
             echo "Missing installed package $package in $desktop target" >&2; exit 1;

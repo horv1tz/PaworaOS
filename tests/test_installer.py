@@ -17,6 +17,32 @@ spec.loader.exec_module(jobs)
 
 
 class InstallerTests(unittest.TestCase):
+    def test_build_key_is_scoped_to_helper_transaction(self):
+        for helper in ('none', 'paru', 'yay'):
+            with self.subTest(helper=helper), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for folder in ('etc', 'var/tmp', 'helpers'):
+                    (root / folder).mkdir(parents=True)
+                (root / 'etc/os-release').write_text('ID=paworaos\n')
+                (root / 'paworaos-trusted').write_text('A' * 40 + ':4:\n')
+                (root / 'paworaos.gpg').write_bytes(b'fixture')
+                for ext in ('', '.sig'):
+                    (root / 'helpers' / (helper + '.pkg.tar.zst' + ext)).write_bytes(b'fixture')
+                with patch.object(jobs, 'KEYS', root), patch.object(jobs, 'DATA', root), \
+                        patch.object(os.path, 'ismount', return_value=True), patch.object(jobs, 'run_command') as run:
+                    jobs.install(str(root), [], helper)
+                calls = [call.args[2:] for call in run.call_args_list]
+                self.assertEqual(calls[:2], [('pacman-key', '--init'), ('pacman-key', '--populate', 'archlinux')])
+                self.assertEqual(list((root / 'var/tmp').iterdir()), [])
+                if helper == 'none':
+                    self.assertEqual(len(calls), 2)
+                else:
+                    keyring = calls[-1][2]
+                    self.assertTrue(keyring.startswith('/var/tmp/'))
+                    self.assertEqual(calls[-1][:4], ('pacman', '--gpgdir', keyring, '-U'))
+                    for call in calls[2:]:
+                        self.assertEqual(call[1:3], ('--gpgdir', keyring))
+
     def test_selection(self):
         for helper in ('none', 'paru', 'yay'):
             self.assertEqual(jobs.selection('vlc  lib32-mesa vlc\n0ad', helper), (['vlc', 'lib32-mesa', '0ad'], helper))

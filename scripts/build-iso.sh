@@ -39,7 +39,6 @@ for desktop in gnome kde; do
         paworaos/pawora-release paworaos/pawora-branding "paworaos/pawora-settings-$desktop"
     grep -Fxq 'ID=paworaos' "$target/etc/os-release"
     install -m 644 "$live/etc/pacman.conf" "$target/etc/pacman.conf"
-    cp "$live/usr/share/pacman/keyrings/"paworaos* "$target/usr/share/pacman/keyrings/"
     dm=gdm; [[ $desktop != kde ]] || dm=sddm
     systemctl --root="$target" enable NetworkManager.service systemd-resolved.service "$dm.service"
     systemctl --root="$target" set-default graphical.target

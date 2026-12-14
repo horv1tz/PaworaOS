@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 DATA = Path('/usr/share/paworaos')
+KEYS = Path('/usr/share/pacman/keyrings')
 BOOT_MOUNT = '/run/archiso/bootmnt'
 ISO_LABELS = {'PAWORA_GNOME', 'PAWORA_KDE'}
 NAME = re.compile(r'[a-z0-9@_+][a-z0-9@._+-]*', re.ASCII)
@@ -236,7 +237,7 @@ def install(target, packages, helper):
         return run_command('chroot', str(root), *args)
     # The offline image intentionally contains no machine-specific GPG secrets.
     inside('pacman-key', '--init')
-    inside('pacman-key', '--populate', 'archlinux', 'paworaos')
+    inside('pacman-key', '--populate', 'archlinux')
     if packages:
         # pacman checks signatures again and downloads any changed versions.
         target_cache = root / 'var/cache/pacman/pkg'
@@ -258,7 +259,20 @@ def install(target, packages, helper):
             dest = Path(stage) / (helper + '.pkg.tar.zst')
             for ext in ('', '.sig'):
                 shutil.copyfile(DATA / 'helpers' / (dest.name + ext), str(dest) + ext)
-            inside('pacman', '-U', '--needed', '--noconfirm', '--', '/' + str(dest.relative_to(root)))
+            # Trust the ISO signer for this local transaction only. Never add
+            # a disposable build key to the installed system's update keyring.
+            trusted = (KEYS / 'paworaos-trusted').read_text(encoding='ascii').strip()
+            if not re.fullmatch(r'[A-Fa-f0-9]{40}:4:', trusted):
+                raise InstallerError('Неверный отпечаток ключа ISO.', 'Invalid ISO signer fingerprint.')
+            shutil.copyfile(KEYS / 'paworaos.gpg', dest.parent / 'signer.gpg')
+            directory = '/' + str(dest.parent.relative_to(root))
+            keydir = directory + '/gnupg'
+            key = ('pacman-key', '--gpgdir', keydir)
+            inside(*key, '--init')
+            inside(*key, '--add', directory + '/signer.gpg')
+            inside(*key, '--lsign-key', trusted[:40])
+            inside('pacman', '--gpgdir', keydir, '-U', '--needed', '--noconfirm',
+                   '--', directory + '/' + dest.name)
 
 
 def run():
