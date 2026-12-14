@@ -77,9 +77,9 @@ QLineEdit, QComboBox, QListView, QTreeView, QTableView, QTextEdit {
 QLineEdit, QComboBox { padding: 4px 8px; }
 QLineEdit:focus, QComboBox:focus, QAbstractItemView:focus { border: 2px solid #9673DC; }
 
-/* The step list is also a tree view. Keep its unused viewport and footer
+/* The Calamares ProgressTreeView inherits QListView. Keep its unused viewport and footer
    on the sidebar palette regardless of the native widget theme. */
-QWidget#sidebarApp QTreeView {
+QWidget#sidebarApp QAbstractItemView {
     background: #191727;
     alternate-background-color: #191727;
     color: #F9F8FF;

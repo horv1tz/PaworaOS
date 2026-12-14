@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor, QPalette
 from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonInstance
 from PySide6.QtQuick import QQuickView
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QPushButton, QTreeView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QPushButton, QListView, QVBoxLayout, QWidget
 
 ROOT = Path(__file__).resolve().parents[1]
 BRANDING = ROOT / 'overlay/etc/calamares/branding/paworaos'
@@ -121,8 +121,8 @@ def check(app, fixture, store, screenshots):
     sidebar = QWidget()
     sidebar.setObjectName('sidebarApp')
     side_layout = QVBoxLayout(sidebar)
-    steps = QTreeView()
-    steps.setHeaderHidden(True)
+    steps = QListView()
+    steps.setObjectName("sidebarMenuApp")
     side_layout.addWidget(steps)
     about = QPushButton('About')
     about.setFlat(True)
