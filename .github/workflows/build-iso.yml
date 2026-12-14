@@ -3,6 +3,10 @@ name: Build PaworaOS installer ISOs
 on:
   workflow_dispatch:
     inputs:
+      checksums_only:
+        description: 'Verify and report both ISO digests without running VM tests'
+        type: boolean
+        default: false
       online_only:
         description: 'Only exercise UEFI online installation, update and offline reboot in both editions'
         type: boolean
@@ -97,6 +101,8 @@ jobs:
           # pacstrap/mkarchiso need mounts and loop devices. Never run this job on PRs.
           docker run --rm --privileged -v "$PWD:/work" -w /work \
             "$ARCH_IMAGE" bash scripts/ci/build-edition.sh "$EDITION" "$SIGNER"
+      - name: Verify ISO and record digest
+        run: bash scripts/ci/check-image.sh '${{ matrix.edition }}' out
       - name: Upload ISO and SHA-256
         uses: actions/upload-artifact@v4
         with:
@@ -139,7 +145,7 @@ jobs:
           echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
 
   vm-install:
-    name: ${{ matrix.mode }} first boot (${{ matrix.firmware }}, ${{ matrix.edition }} → ${{ matrix.target }})
+    name: ${{ inputs.checksums_only && 'ISO checksum' || format('{0} first boot', matrix.mode) }} (${{ matrix.firmware }}, ${{ matrix.edition }} → ${{ matrix.target }})
     needs: source
     if: ${{ !cancelled() && needs.source.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -147,7 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: >-
-        ${{ fromJSON(inputs.online_only &&
+        ${{ fromJSON((inputs.online_only || inputs.checksums_only) &&
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"online"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}' ||
           inputs.helpers_only &&
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline","helper":"paru"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"offline","helper":"yay"}]}' ||
@@ -159,6 +165,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare disposable KVM runner
+        if: ${{ !inputs.checksums_only }}
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
           sudo apt-get update -qq
@@ -170,16 +177,18 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ needs.source.outputs.run }}
           path: image
+      - name: Verify downloaded image and report ISO digest
+        run: bash scripts/ci/check-image.sh '${{ matrix.edition }}' image
       - name: Exercise the graphical installer, then boot without installation media
+        if: ${{ !inputs.checksums_only }}
         env:
           HELPER: ${{ matrix.helper || 'none' }}
           PAWORA_HOSTED_KVM: "1"
         run: |
-          (cd image && sha256sum --strict -c *.iso.sha256)
           /usr/bin/python3 tests/vm-install.py '${{ matrix.edition }}' image/*.iso evidence \
             --helper "$HELPER" --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}' ${{ matrix.mode == 'online' && '--online' || '' }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && !inputs.checksums_only }}
         with:
           name: vm-${{ matrix.mode }}-${{ matrix.firmware }}-${{ matrix.edition }}-to-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: evidence/**/*.png
