@@ -96,6 +96,11 @@ def check(app, fixture, store, screenshots):
         position = extra.mapToScene(QPointF(0, extra.height() / 2))
         assert 0 < position.y() < choice.height(), 'Keyboard focus is outside the viewport'
         extra.setProperty('text', '  vlc  ')
+        QTest.keyClick(choice, Qt.Key.Key_Tab)
+        for helper in ('paru', 'yay'):
+            QTest.keyClick(choice, Qt.Key.Key_Down)
+            assert QMetaObject.invokeMethod(root, 'onLeave')
+            assert store.data['paworaHelper'] == helper, store.data
         assert QMetaObject.invokeMethod(root, 'onLeave')
         assert store.data['paworaInstallKde'] is True and store.data['paworaInstallGnome'] is False
         assert store.data['paworaPackages'] == 'vlc'
