@@ -44,7 +44,7 @@ def run_command(*args):
 
 def block_devices():
     return json.loads(run_command('lsblk', '--json', '--tree', '--output',
-                                  'PATH,TYPE,MODEL,SIZE,DISK-SEQ,WWN,SERIAL,FSTYPE,LABEL,UUID,PTTYPE,RO,MOUNTPOINTS',
+                                  'PATH,TYPE,MODEL,SIZE,START,PARTUUID,PTUUID,DISK-SEQ,WWN,SERIAL,FSTYPE,LABEL,UUID,PTTYPE,RO,MOUNTPOINTS',
                                   '--bytes'))['blockdevices']
 
 
@@ -67,7 +67,7 @@ def boot_media(devices, cmdline):
             if value and (node.get(key) or '').casefold() == value.casefold()}
 
 
-def blank_disk(devices, path, cmdline=''):
+def writable_disk(devices, path, cmdline=''):
     media = boot_media(devices, cmdline)
     if path in media:
         raise InstallerError('Установочный носитель нельзя выбрать целевым диском.',
@@ -77,20 +77,21 @@ def blank_disk(devices, path, cmdline=''):
         raise InstallerError('Выбранный диск не найден. Проверьте подключения и перезапустите установщик.',
                              'The selected disk was not found. Check the connections and restart the installer.')
     disk = disks[0]
-    if (disk.get('children') or disk.get('fstype') or disk.get('pttype')
-            or disk.get('ro') or any(disk.get('mountpoints') or [])):
-        raise InstallerError('Выберите пустой диск, доступный для записи. '
-                             'Установка поверх разделов на выбранном диске не поддерживается.',
-                             'Select a blank, writable disk. Installation onto an already partitioned disk is not supported.')
+    for node in [disk, *(disk.get('children') or [])]:
+        if (node.get('ro') or any(node.get('mountpoints') or []) or node.get('fstype') in
+                ('iso9660', 'udf', 'linux_raid_member', 'LVM2_member', 'zfs_member')
+                or (node is not disk and (node.get('type') != 'part' or node.get('children')))):
+            raise InstallerError(f'{path} занят, защищён от записи или содержит активный том. '
+                                 'Проверьте разделы и закройте использующие их программы.',
+                                 f'{path} is busy, read-only or contains a protected volume. '
+                                 'Check the partitions and close applications using them.')
     return disk
 
 
-def partition_target(erase, selected, planned, boot_disk, uefi):
-    if erase is not True or not selected or planned != selected:
-        raise InstallerError('Нужна автоматическая установка на один выбранный пустой диск. '
-                             'План разметки не соответствует выбору или недоступен.',
-                             'Choose automatic installation on a single blank target disk. '
-                             'The partitioning plan is missing or does not match your selection.')
+def partition_target(mode, selected, planned, boot_disk, uefi):
+    if mode not in ('erase', 'replace', 'alongside', 'manual') or not selected or planned != selected:
+        raise InstallerError('Выберите один диск. План разметки должен соответствовать выбранному диску.',
+                             'Select one disk. The partitioning plan must match the selected disk.')
     if not uefi and boot_disk != selected:
         raise InstallerError('Диск установки загрузчика BIOS должен совпадать с выбранным диском.',
                              'Install the BIOS bootloader on the selected target disk.')
@@ -111,11 +112,13 @@ def selected_payload(gnome, kde):
 
 
 def disk_identity(disk):
-    return [disk.get(key) for key in ('disk-seq', 'wwn', 'serial', 'model', 'size')]
+    fields = ('path', 'start', 'size', 'partuuid', 'uuid', 'fstype', 'pttype', 'ptuuid')
+    layout = [[node.get(key) for key in fields] for node in [disk, *(disk.get('children') or [])]]
+    return [disk.get(key) for key in ('disk-seq', 'wwn', 'serial', 'model', 'size')] + [layout]
 
 
 def validate_target(target, cmdline, minimum=25 * 2**30):
-    disk = blank_disk(block_devices(), target, cmdline)
+    disk = writable_disk(block_devices(), target, cmdline)
     initial = json.loads(os.environ.get('PAWORA_DISKS', '{}'))
     identity = disk_identity(disk)
     if not identity[0] or initial.get(target) != identity:
@@ -125,9 +128,13 @@ def validate_target(target, cmdline, minimum=25 * 2**30):
         gib = (minimum + 2**30 - 1) // 2**30
         raise InstallerError(f'Для установки нужен диск от {gib} ГиБ.',
                              f'The target disk must be at least {gib} GiB.')
-    if run_command('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', target).strip():
-        raise InstallerError('На диске обнаружены данные. Установка остановлена.',
-                             'The target disk contains a data signature. Installation was stopped.')
+    signatures = set(run_command('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', target).split())
+    known = {disk.get('pttype'), disk.get('fstype')}
+    if 'gpt' in known:
+        known.add('PMBR')
+    if signatures - known:
+        raise InstallerError('Обнаружена неожиданная сигнатура диска. Проверьте разметку и перезапустите установщик.',
+                             'Unexpected disk signature. Check the partition table and restart the installer.')
 
 
 def verify_payload(payload):
@@ -180,14 +187,22 @@ def check_packages(payload, packages):
         return required_space(db / 'local', cache)
 
 
-def check(packages, helper, payload, erase, selected, planned, boot_disk):
+def check(packages, helper, payload, mode, selected, planned, boot_disk, root_bytes, mounts_ok):
     # BIOS has no EFI variables; a broken UEFI environment is not BIOS.
     efi = Path('/sys/firmware/efi')
     uefi = efi.is_dir()
     if uefi and not (efi / 'efivars').is_mount():
         raise InstallerError('Недоступны переменные EFI. Проверьте настройки прошивки и режим загрузки.',
                              'EFI variables are unavailable. Check your firmware settings and boot mode.')
-    target = partition_target(erase, selected, planned, boot_disk, uefi)
+    target = partition_target(mode, selected, planned, boot_disk, uefi)
+    if mounts_ok is not True:
+        raise InstallerError('Проверьте точки монтирования. В UEFI нужен раздел EFI на том же диске. '
+                             'Существующий раздел EFI подключите к /boot/efi без форматирования.',
+                             'Check mount points. UEFI requires an EFI partition on the target disk. '
+                             'Mount the existing ESP at /boot/efi without formatting it.')
+    if not root_bytes or not str(root_bytes).isdigit():
+        raise InstallerError('Создайте или отформатируйте корневой раздел / в ext4, XFS или Btrfs.',
+                             'Create or format the root partition / as ext4, XFS or Btrfs.')
     cmdline = Path('/proc/cmdline').read_text(encoding='utf-8')
     validate_target(target, cmdline)
     verify_payload(payload)
@@ -196,6 +211,9 @@ def check(packages, helper, payload, erase, selected, planned, boot_disk):
         run_command('gpgv', '--keyring', '/usr/share/pacman/keyrings/paworaos.gpg',
                     str(artifact) + '.sig', str(artifact))
     minimum = check_packages(payload, packages) if packages else 25 * 2**30
+    if int(root_bytes) < minimum - 2**30:
+        raise InstallerError('Недостаточно места в корневом разделе. Увеличьте / или уберите дополнительные пакеты.',
+                             'Root partition too small. Enlarge / or deselect optional packages.')
     validate_target(target, cmdline, minimum)
 
 
@@ -215,12 +233,13 @@ def extract(target, selected, payload):
     root = Path(target).resolve(strict=True)
     if root == root.parent or not os.path.ismount(root):
         raise InstallerError('Нужен отдельный раздел.', 'A separate root mount is required.')
-    device = run_command('findmnt', '-rn', '-M', str(root), '-t', 'ext4', '-o', 'SOURCE').strip()
+    device = run_command('findmnt', '-rn', '-M', str(root), '--nofsroot', '-t', 'ext4,xfs,btrfs', '-o', 'SOURCE').strip()
     if not device.startswith('/dev/') or not device.isprintable():
-        raise InstallerError('Не найден раздел ext4.', 'No ext4 root partition found.')
+        raise InstallerError('Не найден корневой раздел.', 'No supported root partition found.')
     parents = run_command('lsblk', '-snrpo', 'PATH,TYPE', device).splitlines()
     disks = [row.split()[0] for row in parents if row.endswith(' disk')]
-    if disks != [selected] or (root / 'etc/os-release').exists():
+    if disks != [selected] or any((root / d).exists() or (root / d).is_symlink()
+                                   for d in ('etc', 'usr', 'bin', 'lib', 'sbin')):
         raise InstallerError('Цель распаковки не совпадает с планом.', 'Unexpected extraction target.')
     extract_image(payload, root)
 
@@ -284,8 +303,12 @@ def run():
         phase = libcalamares.job.configuration['phase']
         if phase == 'check':
             payload = selected_payload(gs.value('paworaInstallGnome'), gs.value('paworaInstallKde'))
-            check(packages, helper, payload, gs.value('paworaPlanErase'), gs.value('paworaSelectedDisk'),
-                  gs.value('paworaPlanDisk'), gs.value('paworaPlanBootDisk'))
+            mode = gs.value('paworaPlanMode')
+            if mode != gs.value('paworaChoice'):
+                raise InstallerError('Режим установки изменился.', 'Installation mode changed.')
+            check(packages, helper, payload, mode, gs.value('paworaSelectedDisk'),
+                  gs.value('paworaPlanDisk'), gs.value('paworaPlanBootDisk'),
+                  gs.value('paworaPlanRootBytes'), gs.value('paworaPlanMounts'))
         elif phase == 'extract':
             payload = selected_payload(gs.value('paworaInstallGnome'), gs.value('paworaInstallKde'))
             extract(gs.value('rootMountPoint'), gs.value('paworaSelectedDisk'), payload)

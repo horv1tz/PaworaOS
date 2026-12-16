@@ -10,3 +10,7 @@ noto-fonts-emoji
 lib32-glibc
 lib32-gcc-libs
 lib32-mesa
+os-prober
+ntfs-3g
+btrfs-progs
+xfsprogs

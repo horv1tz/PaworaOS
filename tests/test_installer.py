@@ -108,13 +108,35 @@ class InstallerTests(unittest.TestCase):
     def test_disks(self):
         disk = dict(type='disk', path='/dev/vda', ro=False, mountpoints=[None])
         other = dict(type='disk', path='/dev/sda', pttype='gpt', children=[{}])
-        self.assertEqual(jobs.blank_disk([other, disk, dict(type='rom')], disk['path']), disk)
-        for devices in ([], [disk, disk], [dict(disk, children=[{}])], [dict(disk, pttype='gpt')],
-                        [dict(disk, fstype='ntfs')], [dict(disk, ro=True)], [dict(disk, mountpoints=['/data'])]):
+        self.assertEqual(jobs.writable_disk([other, disk, dict(type='rom')], disk['path']), disk)
+        part = dict(type='part', path='/dev/vda1', fstype='ntfs')
+        for layout in [dict(disk, pttype='gpt'), dict(disk, pttype='dos', children=[part]),
+                       dict(disk, fstype='ext4')]:
+            self.assertEqual(jobs.writable_disk([layout], disk['path']), layout)
+        for devices in ([], [disk, disk], [dict(disk, children=[{}])], [dict(disk, ro=True)],
+                        [dict(disk, mountpoints=['/data'])], [dict(disk, fstype='iso9660')]):
             with self.subTest(devices=devices), self.assertRaises(ValueError):
-                jobs.blank_disk(devices, disk['path'])
-        with self.assertRaises(ValueError):
-            jobs.blank_disk([other, disk], other['path'])
+                jobs.writable_disk(devices, disk['path'])
+        for changes in [dict(ro=True), dict(mountpoints=['/data']), dict(mountpoints=['[SWAP]']),
+                        dict(fstype='LVM2_member'), dict(children=[{'type':'crypt'}])]:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                jobs.writable_disk([dict(disk, children=[part | changes])], disk['path'])
+
+    def test_existing_layout_and_changes(self):
+        disk = dict(self.disk, pttype='gpt', children=[dict(type='part', path='/dev/nvme0n1p1', size=123)])
+        saved = json.dumps({disk['path']: jobs.disk_identity(disk)})
+        with patch.dict(os.environ, PAWORA_DISKS=saved), patch.object(jobs, 'block_devices', return_value=[disk]), \
+                patch.object(jobs, 'run_command', return_value='gpt\nPMBR\n'):
+            jobs.validate_target(disk['path'], '')
+            disk['children'][0]['size'] += 1
+            with self.assertRaises(jobs.InstallerError):
+                jobs.validate_target(disk['path'], '')
+
+    def test_invalid_mounts_and_root_capacity(self):
+        with patch.object(jobs, 'validate_target'), patch.object(jobs, 'verify_payload'):
+            for size, valid in (('', True), ('0', True), (2**34, True), (2**36, False)):
+                with self.subTest(size=size), self.assertRaises(jobs.InstallerError):
+                    jobs.check([], 'none', '/payload', 'manual', '/dev/vda', '/dev/vda', '/dev/vda', size, valid)
 
     def test_physical_disk_with_install_usb(self):
         target = dict(type='disk', path='/dev/nvme0n1')
@@ -126,28 +148,28 @@ class InstallerTests(unittest.TestCase):
         for medium in (usb, partitioned_usb):
             with self.subTest(medium=medium):
                 other = dict(target, path='/dev/sdb', pttype='gpt')
-                self.assertEqual(jobs.blank_disk([medium, other, target], target['path']), target)
+                self.assertEqual(jobs.writable_disk([medium, other, target], target['path']), target)
                 with self.assertRaisesRegex(ValueError, 'Установочный носитель'):
-                    jobs.blank_disk([medium, target], medium['path'])
-                with self.assertRaises(ValueError):
-                    jobs.blank_disk([medium, target, other], other['path'])
+                    jobs.writable_disk([medium, target], medium['path'])
+                self.assertEqual(jobs.writable_disk([medium, target, other], other['path']), other)
 
         copied_to_ram = dict(usb, mountpoints=[None])
         boot_arg = f"archisosearchuuid={iso['uuid']}"
         for cmdline in (boot_arg, 'archisolabel=PAWORA_KDE'):
             with self.assertRaisesRegex(ValueError, 'Установочный носитель'):
-                jobs.blank_disk([copied_to_ram, target], usb['path'], cmdline)
+                jobs.writable_disk([copied_to_ram, target], usb['path'], cmdline)
         for cmdline, medium in (('archisosearchuuid=other', copied_to_ram), ('', dict(usb, label='OTHER_ISO'))):
-            with self.assertRaisesRegex(ValueError, 'Выберите пустой диск'):
-                jobs.blank_disk([medium, target], medium['path'], cmdline)
+            with self.assertRaisesRegex(ValueError, 'защищён'):
+                jobs.writable_disk([medium, target], medium['path'], cmdline)
 
     def test_partition_plan_matches_selection(self):
         target = '/dev/nvme0n1'
-        self.assertEqual(jobs.partition_target(True, target, target, target, False), target)
-        self.assertEqual(jobs.partition_target(True, target, target, '', True), target)
-        for args in ((True, target, '', '', True), (True, target, '/dev/sda', '', True),
-                     (None, target, target, '', True), (False, target, target, '', True),
-                     (True, target, target, '/dev/sda', False)):
+        for mode in ('erase', 'replace', 'alongside', 'manual'):
+            self.assertEqual(jobs.partition_target(mode, target, target, target, False), target)
+            self.assertEqual(jobs.partition_target(mode, target, target, '', True), target)
+        for args in (('erase', target, '', '', True), ('replace', target, '/dev/sda', '', True),
+                     (None, target, target, '', True), ('unknown', target, target, '', True),
+                     ('manual', target, target, '/dev/sda', False)):
             with self.subTest(args=args), self.assertRaises(ValueError):
                 jobs.partition_target(*args)
 
@@ -222,7 +244,7 @@ class InstallerTests(unittest.TestCase):
             path.return_value.is_dir.return_value = False
             path.return_value.read_text.return_value = ''
             with self.assertRaisesRegex(jobs.InstallerError, 'Диск изменился'):
-                jobs.check([], 'none', '/payload', True, target, target, target)
+                jobs.check([], 'none', '/payload', 'erase', target, target, target, 25 * 2**30, True)
             verify.assert_called_once_with('/payload')
 
     @patch.dict(os.environ, environment)
@@ -235,13 +257,13 @@ class InstallerTests(unittest.TestCase):
                 path.return_value.read_text.return_value = ''
                 run.side_effect = [self.inventory, ''] * 2
                 if allowed:
-                    jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1')
+                    jobs.check([], 'none', '/payload', 'erase', '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1', 25 * 2**30, True)
                     self.assertEqual([call.args[0] for call in run.call_args_list], ['lsblk', 'wipefs'] * 2)
                     self.assertEqual(run.call_args_list[1].args,
                                      ('wipefs', '--no-act', '--noheadings', '--output', 'TYPE', '/dev/nvme0n1'))
                 else:
                     with self.assertRaisesRegex(ValueError, 'EFI'):
-                        jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '')
+                        jobs.check([], 'none', '/payload', 'erase', '/dev/nvme0n1', '/dev/nvme0n1', '', 25 * 2**30, True)
                     run.assert_not_called()
 
     @patch.dict(os.environ, environment)
@@ -250,8 +272,8 @@ class InstallerTests(unittest.TestCase):
             path.return_value.is_dir.return_value = False
             path.return_value.read_text.return_value = ''
             run.side_effect = [self.inventory, 'ext4\n']
-            with self.assertRaisesRegex(ValueError, 'обнаружены данные'):
-                jobs.check([], 'none', '/payload', True, '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1')
+            with self.assertRaisesRegex(ValueError, 'сигнатура'):
+                jobs.check([], 'none', '/payload', 'erase', '/dev/nvme0n1', '/dev/nvme0n1', '/dev/nvme0n1', 25 * 2**30, True)
             self.assertEqual([call.args[0] for call in run.call_args_list], ['lsblk', 'wipefs'])
 
     def test_live_root_refused(self):

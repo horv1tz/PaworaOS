@@ -21,7 +21,7 @@ BRANDING = ROOT / 'overlay/etc/calamares/branding/paworaos'
 class Store(QObject):
     def __init__(self):
         super().__init__()
-        self.data = {'firmwareType': 'efi', 'paworaSelectedDisk': '/dev/vda'}
+        self.data = {'paworaChoice': 'erase', 'firmwareType': 'efi', 'paworaSelectedDisk': '/dev/vda'}
 
     @Slot(str, 'QVariant')
     def insert(self, key, value):
@@ -109,6 +109,11 @@ def check(app, fixture, store, screenshots):
 
         review, root = view_page(app, engine, fixture, 'review', width)
         assert root.property('disk').startswith('/dev/vda')
+        for mode in ('manual', 'replace', 'alongside', 'erase'):
+            store.data['paworaChoice'] = mode
+            assert QMetaObject.invokeMethod(root, 'onActivate')
+            assert '/dev/vda' in root.property('impact')
+        assert ('удалены' if theme == 'dark' else 'deleted') in root.property('impact')
         assert root.property('desktop') == 'KDE Plasma'
         assert root.property('packages') == 'vlc'
         if screenshots:

@@ -48,7 +48,7 @@ for i in "${!names[@]}"; do
     if [[ $name == calamares ]]; then
         cp "$patch_file" "$work/$name/pawora-partition-plan.patch"
         patch_hash=$(sha256sum "$patch_file")
-        printf '\nsource+=(pawora-partition-plan.patch)\nsha256sums+=(%s)\npkgrel+=.1\n' "${patch_hash%% *}" >> "$work/$name/PKGBUILD"
+        printf '\nsource+=(pawora-partition-plan.patch)\nsha256sums+=(%s)\npkgrel+=.2\n' "${patch_hash%% *}" >> "$work/$name/PKGBUILD"
         # The pinned PKGBUILD defines _pkgsrc_dir only inside build(), not prepare().
         printf 'prepare() {\n    patch -d "$srcdir/$_pkgname-$pkgver" --fuzz=0 -p1 -i "$srcdir/pawora-partition-plan.patch"\n}\n' >> "$work/$name/PKGBUILD"
     fi

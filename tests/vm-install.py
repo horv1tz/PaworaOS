@@ -388,7 +388,23 @@ def test(iso, evidence, fw, target, accel, online=False, helper='none'):
     password = 'Vm!' + secrets.token_hex(9)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        sp.run(['qemu-img','create','-f','qcow2',str(work/'disk.qcow2'),'40G'], check=True)
+        if iso.name.startswith('paworaos-gnome-') and not online:
+            # Exercise confirmed erase on a disposable disk with an existing
+            # partition table. Keep the KDE coverage of completely blank media.
+            raw = work / 'previous.raw'
+            mbr = bytearray(512)
+            mbr[450] = 0x83
+            struct.pack_into('<II', mbr, 454, 2048, 32 * 2**21)
+            mbr[510:512] = bytes([85, 170])
+            with raw.open('xb') as disk:
+                disk.write(mbr)
+                disk.seek(2**20)
+                disk.write(b'Pawora disposable previous installation')
+                disk.truncate(40 * 2**30)
+            sp.run(['qemu-img', 'convert', '-f', 'raw', '-O', 'qcow2', str(raw), str(work/'disk.qcow2')], check=True)
+            print('Existing MBR partition on disposable target', flush=True)
+        else:
+            sp.run(['qemu-img','create','-f','qcow2',str(work/'disk.qcow2'),'40G'], check=True)
         other_disk = None
         if fw == 'uefi':
             # A second disk has a partition table, so it cannot be a target.

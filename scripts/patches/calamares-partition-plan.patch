@@ -1,54 +1,101 @@
-diff --git a/src/modules/partition/core/PartitionCoreModule.cpp b/src/modules/partition/core/PartitionCoreModule.cpp
 --- a/src/modules/partition/core/PartitionCoreModule.cpp
 +++ b/src/modules/partition/core/PartitionCoreModule.cpp
-@@ -37,6 +37,8 @@
+@@ -36,6 +36,8 @@
+ #include "jobs/ResizePartitionJob.h"
  #include "jobs/ResizeVolumeGroupJob.h"
  #include "jobs/SetPartitionFlagsJob.h"
- 
 +#include "GlobalStorage.h"
 +#include "JobQueue.h"
+ 
  #ifdef DEBUG_PARTITION_BAIL_OUT
  #include "JobExample.h"
- #endif
-@@ -648,6 +650,8 @@ PartitionCoreModule::jobs( const Config* config ) const
- {
+@@ -649,6 +651,10 @@
      Calamares::JobList lst;
      QList< Device* > devices;
+ 
 +    QString planDisk;
 +    int writeDiskCount = 0;
- 
++    bool validMounts = true;
++
  #ifdef DEBUG_PARTITION_UNSAFE
  #ifdef DEBUG_PARTITION_BAIL_OUT
-@@ -688,12 +692,25 @@ PartitionCoreModule::jobs( const Config* config ) const
+     cDebug() << "Unsafe partitioning is enabled.";
+@@ -688,10 +694,53 @@
  #ifdef DEBUG_PARTITION_SKIP
          cWarning() << Logger::SubEntry << "Skipping jobs for" << info->device.data()->deviceNode();
  #else
++        auto* device = info->device.data();
 +        if ( !info->jobs().isEmpty() )
 +        {
-+            planDisk = info->device->deviceNode();
++            planDisk = device->deviceNode();
 +            ++writeDiskCount;
++        }
++        // A reused ESP or home can be mounted without any partition jobs.
++        for ( auto it = PartitionIterator::begin( device ); it != PartitionIterator::end( device ); ++it )
++        {
++            const auto* part = *it;
++            const auto point = PartitionInfo::mountPoint( part );
++            if ( point.isEmpty() )
++                continue;
++            const auto* root = findPartitionByMountPoint( "/" );
++            if ( !root || root->devicePath() != device->deviceNode() )
++                validMounts = false;
++            if ( point == "/boot/efi" && config->installChoice() != Config::Erase
++                 && PartitionInfo::format( part ) && part->state() != KPM_PARTITION_STATE( New ) )
++                validMounts = false;
++            if ( point == "/boot" && !PartitionInfo::format( part ) )
++                validMounts = false;
++            if ( point != "/" && point != "/boot/efi" && point != "/home" && point != "/boot"
++                 && point != "swap" && point != "[SWAP]" )
++                validMounts = false;
 +        }
          lst << info->jobs();
  #endif
          devices << info->device.data();
      }
-+
-+    // Export the actual write target at queue construction, before the
-+    // PaworaOS preflight job runs. An empty path signals an ambiguous plan.
 +    auto* gs = Calamares::JobQueue::instance()->globalStorage();
++    const auto* root = findPartitionByMountPoint( "/" );
++    const auto* esp = findPartitionByMountPoint( "/boot/efi" );
++    const bool efi = PartUtils::isEfiSystem();
++    const bool rootOk = root && PartitionInfo::format( root ) && root->devicePath() == planDisk
++        && ( root->fileSystem().type() == FileSystem::Ext4 || root->fileSystem().type() == FileSystem::Xfs
++             || root->fileSystem().type() == FileSystem::Btrfs );
++    const bool espOk = !efi || ( esp && esp->devicePath() == planDisk
++                                 && PartUtils::isEfiFilesystemSuitableType( esp )
++                                 && PartUtils::isEfiFilesystemMinimumSize( esp ) );
 +    gs->insert( "paworaPlanDisk", writeDiskCount == 1 ? planDisk : QString() );
-+    gs->insert( "paworaPlanErase", config->installChoice() == Config::Erase );
 +    gs->insert( "paworaPlanBootDisk", m_bootLoaderInstallPath );
-+
++    gs->insert( "paworaPlanRootBytes", rootOk ? QString::number( root->capacity() ) : QString() );
++    gs->insert( "paworaPlanMounts", validMounts && espOk );
++    gs->insert( "paworaPlanMode", QString( config->installChoice() == Config::Erase ? "erase" :
++        config->installChoice() == Config::Replace ? "replace" :
++        config->installChoice() == Config::Alongside ? "alongside" :
++        config->installChoice() == Config::Manual ? "manual" : "" ) );
      lst << Calamares::job_ptr( new FillGlobalStorageJob( config, devices, m_bootLoaderInstallPath ) );
      lst << automountControl;
  
-     return lst;
- }
-diff --git a/src/modules/partition/gui/ChoicePage.cpp b/src/modules/partition/gui/ChoicePage.cpp
+--- a/src/modules/partition/PartitionViewStep.cpp
++++ b/src/modules/partition/PartitionViewStep.cpp
+@@ -682,6 +682,15 @@
+ void
+ PartitionViewStep::onLeave()
+ {
++    auto* paworaStorage = Calamares::JobQueue::instance()->globalStorage();
++    const auto mode = m_config->installChoice();
++    const auto* paworaRoot = m_core->findPartitionByMountPoint( "/" );
++    paworaStorage->insert( "paworaChoice", QString( mode == Config::Erase ? "erase" :
++        mode == Config::Replace ? "replace" :
++        mode == Config::Alongside ? "alongside" :
++        mode == Config::Manual ? "manual" : "" ) );
++    if ( mode == Config::Manual )
++        paworaStorage->insert( "paworaSelectedDisk", paworaRoot ? paworaRoot->devicePath() : QString() );
+     if ( m_widget->currentWidget() == m_choicePage )
+     {
+         m_choicePage->onLeave();
 --- a/src/modules/partition/gui/ChoicePage.cpp
 +++ b/src/modules/partition/gui/ChoicePage.cpp
-@@ -693,6 +693,8 @@ ChoicePage::onLeave()
+@@ -692,6 +692,8 @@
+ ChoicePage::onLeave()
  {
      Calamares::GlobalStorage* gs = Calamares::JobQueue::instance()->globalStorage();
 +    const auto* paworaDisk = selectedDevice();
@@ -56,4 +103,3 @@ diff --git a/src/modules/partition/gui/ChoicePage.cpp b/src/modules/partition/gu
      const bool useLuksPassphrase = ( m_encryptWidget->state() == EncryptWidget::Encryption::Confirmed );
      const QString storedLuksPassphrase
          = useLuksPassphrase ? Calamares::String::obscure( m_encryptWidget->passphrase() ) : QString();
-     gs->insert( "luksPassphrase", storedLuksPassphrase );
