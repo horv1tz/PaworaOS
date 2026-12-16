@@ -489,6 +489,11 @@ def test(iso, evidence, fw, target, accel, online=False, helper='none', layout='
                 select_helper(c, helper, evidence)
             c.snap(evidence/'choice.png'); c.find('Next', click=True)
             partition_guest(c, evidence, layout)
+            if layout == 'manual':
+                # The BIOS/MBR fixture triggers a modal over the visible Users page.
+                c.find('Option to use GPT on BIOS')
+                c.key('ret')
+                time.sleep(1)
             c.find('What is your name'); c.type('tester')
             for _ in range(3): c.key('tab')  # login and hostname are populated by Calamares
             c.type(password); c.key('tab'); c.type(password); c.find('Next', click=True)
