@@ -3,6 +3,10 @@ name: Build PaworaOS installer ISOs
 on:
   workflow_dispatch:
     inputs:
+      layouts_only:
+        description: 'Verify replacement, free space, shrinking and manual layout on seeded virtual disks'
+        type: boolean
+        default: false
       checksums_only:
         description: 'Verify and report both ISO digests without running VM tests'
         type: boolean
@@ -153,7 +157,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: >-
-        ${{ fromJSON((inputs.online_only || inputs.checksums_only) &&
+        ${{ fromJSON(inputs.layouts_only &&
+          '{"include":[{"firmware":"uefi","edition":"kde","target":"kde","mode":"replace"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"free"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"alongside"},{"firmware":"bios","edition":"kde","target":"kde","mode":"manual"}]}' ||
+          (inputs.online_only || inputs.checksums_only) &&
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"online"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"online"}]}' ||
           inputs.helpers_only &&
           '{"include":[{"firmware":"uefi","edition":"gnome","target":"gnome","mode":"offline","helper":"paru"},{"firmware":"uefi","edition":"kde","target":"kde","mode":"offline","helper":"yay"}]}' ||
@@ -169,7 +175,7 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup /opt/ghc
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends acl qemu-system-x86 qemu-utils ovmf python3-pil tesseract-ocr tesseract-ocr-eng
+          sudo apt-get install -y --no-install-recommends fdisk mtools dosfstools e2fsprogs acl qemu-system-x86 qemu-utils ovmf python3-pil tesseract-ocr tesseract-ocr-eng
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -182,11 +188,12 @@ jobs:
       - name: Exercise the graphical installer, then boot without installation media
         if: ${{ !inputs.checksums_only }}
         env:
+          LAYOUT: ${{ inputs.layouts_only && matrix.mode || 'erase' }}
           HELPER: ${{ matrix.helper || 'none' }}
           PAWORA_HOSTED_KVM: "1"
         run: |
           /usr/bin/python3 tests/vm-install.py '${{ matrix.edition }}' image/*.iso evidence \
-            --helper "$HELPER" --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}' ${{ matrix.mode == 'online' && '--online' || '' }}
+            --layout "$LAYOUT" --helper "$HELPER" --firmware '${{ matrix.firmware }}' --target '${{ matrix.target }}' ${{ matrix.mode == 'online' && '--online' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !inputs.checksums_only }}
         with:

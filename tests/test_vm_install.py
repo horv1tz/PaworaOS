@@ -87,6 +87,22 @@ class OcrTests(unittest.TestCase):
                              ['tab', 'tab'] + ['down'] * count)
             c.find.assert_called_with(helper, timeout=15)
 
+    def test_partition_preview_prefers_current_wide_range(self):
+        from PIL import Image, ImageDraw
+        vm = load_vm_module()
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / 'layout.png'
+            frame = Image.new('RGB', (1280, 800), 'white')
+            draw = ImageDraw.Draw(frame)
+            draw.rectangle((380, 420, 1080, 449), fill='#777777')
+            draw.rectangle((380, 550, 1080, 579), fill='#3daee9')
+            frame.save(path)
+            self.assertEqual(vm.large_partition_bar(path), (768, 429))
+            frame.paste('white', (0, 0, 1280, 800))
+            frame.save(path)
+            with self.assertRaises(RuntimeError):
+                vm.large_partition_bar(path)
+
     def test_checkbox_mark_excludes_border(self):
         from PIL import Image, ImageDraw
         vm = load_vm_module()

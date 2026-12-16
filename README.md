@@ -9,7 +9,7 @@ Arch repositories deliver Arch package updates. There is no public update channe
 There are two installer images: **GNOME** and **KDE**. The name tells you which desktop starts when you boot the ISO. Both images include both desktops, so you can choose either one in Calamares. Optional apps and updates require an internet connection.
 
 > [!WARNING]
-> **PaworaOS can be installed on a PC or in a virtual machine.** This is a preview. The installer requires a blank target disk, but other drives can remain connected. Installation alongside another OS on the same disk is not supported yet.
+> **Back up your data before installing.** Choose full-disk erase, partition replacement, installation alongside a resizable partition or manual partitioning. Review the [disk requirements](docs/INSTALL.md#partitioning) before confirming. The available choices depend on your firmware and disk layout.
 
 ## Try PaworaOS
 

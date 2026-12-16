@@ -17,7 +17,7 @@ The script checks the checksum, BIOS and EFI boot entries, the live desktop and 
 
 ## Automated smoke test
 
-The ISO workflow runs eight offline paths on QEMU/KVM: it tests both target desktops for each firmware mode (**BIOS** or **UEFI**) and live edition (**GNOME** or **KDE**). BIOS boots from a virtual CD; UEFI boots from virtual USB storage. Each test uses a blank target disk and no networking. UEFI tests also check the SHA-256 of a second, partitioned disk. QEMU then starts again with only the target disk. The `vm-*` artifacts contain screenshots, including the last screen if automation fails.
+The ISO workflow runs eight offline paths on QEMU/KVM: it tests both target desktops for each firmware mode (**BIOS** or **UEFI**) and live edition (**GNOME** or **KDE**). BIOS boots from a virtual CD; UEFI boots from virtual USB storage. GNOME offline runs start with a disposable MBR layout and KDE with a blank disk. UEFI tests also check the SHA-256 of a second, partitioned disk. QEMU then starts again with only the target disk. The `vm-*` artifacts contain screenshots, including the last screen if automation fails.
 
 Run `PAWORA_VM_INTEGRATION=1 python3 tests/test_vm_install.py` to check BIOS and UEFI media handling without an ISO or KVM. Set `PAWORA_OVMF_DIR` and `PAWORA_QEMU_DATA` for custom firmware paths. Each test creates a fresh `run-*` subdirectory. Two additional UEFI jobs use `--online` to install VLC over NAT and verify it after reboot without a NIC.
 
@@ -69,8 +69,8 @@ Expect `ID=paworaos`, `ID_LIKE=arch`, the selected desktop and login manager, an
 
 - **Offline helpers:** on fresh disks choose `paru`, then `yay`. Use `pacman -Q` to confirm that only the selected helper is installed.
 - **Online apps:** with networking enabled, select VLC and enter `keepassxc` by name. Check `pacman -Q vlc keepassxc` after reboot.
-- **Multiple disks:** attach a partitioned and a blank virtual disk to a test VM. Select the blank disk and complete the install. Compare the other disk image's checksum before and after. Repeat with a fresh blank disk but select the partitioned one: the installer should refuse before writing. Check both BIOS and UEFI.
-- **Refusal before writing:** try an unknown package, `--config` as a package name, extras without a connection, and a pre-partitioned virtual disk. Repeat for both ISOs. Compare the partition table against the pre-test snapshot; do not use a real Windows disk.
+- **Partition layouts.** Run `layouts_only` to exercise replacement, unallocated space, ext4 shrink and manual partitioning. Verify a neighbouring partition by SHA-256, the EFI marker on UEFI and a file on the resized partition. Windows requires separate tests.
+- **Refusal before writing.** Test an unknown package, `--config`, offline package selection, mounted partitions, a mismatched BIOS boot disk and multi-disk plans. Compare partition tables against snapshots.
 
 ## Additional checks on a PC
 

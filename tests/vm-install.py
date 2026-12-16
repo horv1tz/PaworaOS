@@ -383,12 +383,63 @@ def update_guest(c, password, evidence):
         raise RuntimeError('Guest did not shut down cleanly after update')
 
 
-def test(iso, evidence, fw, target, accel, online=False, helper='none'):
+def large_partition_bar(path, manual=False):
+    # All preservation fixtures have a single partition or free range covering
+    # more than 95% of the drive. The first wide bar is the current layout.
+    with Image.open(path) as frame:
+        pixels = frame.convert('RGB')
+    w, h = pixels.size
+    x = w * 3 // 5
+    streak = 0
+    for y in range(h // (6 if manual else 3), h * 9 // 10):
+        color = pixels.getpixel((x, y))
+        solid = (max(color) - min(color) > 30 or color == (119, 119, 119))
+        if solid and all(pixels.getpixel((x + offset, y)) == color for offset in range(-160, 161, 8)):
+            streak += 1
+            if streak == 10:
+                return x, y
+        else:
+            streak = 0
+    raise RuntimeError('No current partition bar on the fixture disk')
+
+
+def partition_guest(c, evidence, layout):
+    title = {'replace': 'Replace a partition', 'free': 'Replace a partition',
+             'alongside': 'Install alongside', 'manual': 'Manual partitioning',
+             'erase': 'Erase disk'}[layout]
+    c.find(title, click=True)
+    time.sleep(2)
+    if layout == 'manual':
+        c.find('Next', click=True)
+        c.find('New Partition Table')
+    if layout != 'erase':
+        time.sleep(1)
+        c.snap(evidence / 'partitions.png')
+        c.click(*large_partition_bar(evidence / 'partitions.png', layout == 'manual'))
+        time.sleep(2)
+        if layout == 'manual':
+            c.find('Edit', click=True)
+            c.find('Format', click=True)
+            c.snap(evidence / 'edit.png')
+            c.key('alt', 'm')
+            c.key('ctrl', 'a')
+            c.type('/')
+            c.key('ret')
+            time.sleep(1)
+            c.snap(evidence / 'manual-root.png')
+        c.snap(evidence / 'layout.png')
+    c.find('Next', click=True)
+
+
+def test(iso, evidence, fw, target, accel, online=False, helper='none', layout='erase'):
     dm = 'gdm' if target == 'gnome' else 'sddm'
     password = 'Vm!' + secrets.token_hex(9)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        if iso.name.startswith('paworaos-gnome-') and not online:
+        if layout != 'erase':
+            import partition_fixture
+            expected = partition_fixture.create(work, layout, fw == 'uefi')
+        elif iso.name.startswith('paworaos-gnome-') and not online:
             # Exercise confirmed erase on a disposable disk with an existing
             # partition table. Keep the KDE coverage of completely blank media.
             raw = work / 'previous.raw'
@@ -437,7 +488,7 @@ def test(iso, evidence, fw, target, accel, online=False, helper='none'):
             if helper != 'none':
                 select_helper(c, helper, evidence)
             c.snap(evidence/'choice.png'); c.find('Next', click=True)
-            c.find('Erase disk', click=True); c.find('Next', click=True)
+            partition_guest(c, evidence, layout)
             c.find('What is your name'); c.type('tester')
             for _ in range(3): c.key('tab')  # login and hostname are populated by Calamares
             c.type(password); c.key('tab'); c.type(password); c.find('Next', click=True)
@@ -451,6 +502,8 @@ def test(iso, evidence, fw, target, accel, online=False, helper='none'):
             c.snap(evidence/'confirmation.png')
             c.find('Install Now', click=True)
             c.find('All done', timeout=1500); c.snap(evidence/'installed.png')
+        if layout != 'erase':
+            partition_fixture.verify(work, layout, fw == 'uefi', expected)
         if other_disk is not None:
             with other_disk.open('rb') as disk:
                 if file_digest(disk, 'sha256').digest() != checksum:
@@ -529,7 +582,10 @@ if __name__ == '__main__':
                    help='KVM by default; use tcg for slower software emulation on Linux/WSL without KVM access')
     p.add_argument('--online', action='store_true', help='Install VLC, update on first boot and verify again offline')
     p.add_argument('--helper', choices=('none', 'paru', 'yay'), default='none')
+    p.add_argument('--layout', choices=('erase', 'replace', 'free', 'alongside', 'manual'), default='erase')
     args = p.parse_args()
+    if args.layout == 'manual' and args.firmware != 'bios':
+        p.error('The scripted manual layout fixture uses BIOS')
     image = args.iso.resolve()
     if not image.is_file() or not image.name.startswith(f'paworaos-{args.live}-') or image.suffix != '.iso':
         p.error(f'expected an ISO named paworaos-{args.live}-*.iso')
@@ -539,4 +595,4 @@ if __name__ == '__main__':
         p.error('/dev/kvm is not accessible; pass --accel tcg to run without KVM')
     evidence = evidence_directory(args.evidence.resolve())
     print('Screenshots:', evidence, flush=True)
-    test(image, evidence, args.firmware, args.target, args.accel, args.online, args.helper)
+    test(image, evidence, args.firmware, args.target, args.accel, args.online, args.helper, args.layout)
